@@ -22,7 +22,15 @@ docker compose run --rm api --migrate
 - Storefront at http://localhost:5173
 - API health endpoint at http://localhost:8080/health
 
-The migration command creates the initial `Products` table. Run it again after adding a migration and rebuilding the API image.
+The migration command creates the catalog and order tables. Run it again after adding a migration and rebuilding the API image.
+
+To also insert demo categories, products, image metadata, and a sample order, run:
+
+```powershell
+docker compose run --rm api --migrate --seed-demo
+```
+
+The seed is safe to rerun. The sample order uses OMR. The bundled placeholder images are available at `http://localhost:8080/demo/mug.png`, `/demo/mug-side.png`, and `/demo/notebook.png`.
 
 ```powershell
 docker compose ps

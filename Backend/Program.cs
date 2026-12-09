@@ -2,9 +2,17 @@ using Microsoft.EntityFrameworkCore;
 using Store.Api.Data;
 
 var migrate = args.Contains("--migrate");
-var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--migrate").ToArray());
+var seedDemo = migrate && args.Contains("--seed-demo");
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg is not "--migrate" and not "--seed-demo").ToArray());
 builder.Services.AddDbContext<StoreDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Store")));
+{
+    options.UseSqlServer(builder.Configuration.GetConnectionString("Store"));
+    if (seedDemo)
+    {
+        options.UseAsyncSeeding((context, _, cancellationToken) =>
+            DemoData.SeedAsync((StoreDbContext)context, cancellationToken));
+    }
+});
 var app = builder.Build();
 
 if (migrate)
@@ -14,6 +22,7 @@ if (migrate)
     return;
 }
 
+app.UseStaticFiles();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.Run();
