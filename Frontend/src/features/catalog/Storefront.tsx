@@ -58,15 +58,20 @@ export default function Storefront() {
       <header className="storefront-header">
         <a className="storefront-brand" href="/">E-store</a>
         <nav className="storefront-nav" aria-label="Store navigation">
-          <a href="#cart">Cart ({cartCount})</a>
+          <a className="storefront-cart-link" href="#cart">Cart <span>{cartCount}</span></a>
           <a href="/admin">Store admin</a>
         </nav>
       </header>
       <main className="storefront-main">
         <div className="storefront-intro">
-          <h1>Shop the catalog</h1>
-          <p>Browse products, see what’s in stock, and check prices in OMR.</p>
+          <div className="storefront-intro-copy">
+            <h1>Shop the catalog</h1>
+            <p>Browse products, see what’s in stock, and check prices in OMR.</p>
+            <a className="storefront-action" href="#products">Browse products</a>
+          </div>
+          <img className="storefront-hero-image" src="/store-hero.jpg" alt="" fetchPriority="high" />
         </div>
+        <h2 className="storefront-section-title" id="products">Products</h2>
         {catalog.status === 'loading' && <p role="status">Loading products…</p>}
         {catalog.status === 'error' && (
           <div className="storefront-notice" role="alert">
@@ -110,7 +115,7 @@ function ProductCard({ product, quantity, onAdd, disabled }: { product: Product;
       </div>
       <div className="storefront-product">
         <p className="storefront-category">{product.category.name}</p>
-        <h2>{product.name}</h2>
+        <h3>{product.name}</h3>
         <div className="storefront-product-footer">
           <p className="storefront-price">{price}</p>
           <span className="storefront-stock" data-available={product.inStock}>

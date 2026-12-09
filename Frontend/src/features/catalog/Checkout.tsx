@@ -94,7 +94,8 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
       {!lines.length && !receipt && <p>Your cart is empty.</p>}
       {lines.length > 0 && (
         <div className="storefront-checkout-grid">
-          <div>
+          <div className="storefront-summary">
+            <h3>Order summary</h3>
             <ul className="storefront-lines">
               {lines.map(({ id, quantity, product }) => <li key={id}>
                 <div>

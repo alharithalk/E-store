@@ -1,0 +1,46 @@
+:root {
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: #182a23;
+  background: #f4f6f0;
+  --page: #f4f6f0;
+  --paper: #fff;
+  --ink: #182a23;
+  --muted: #52645b;
+  --line: #dae2d7;
+  --accent: #215840;
+  --accent-hover: #163e2c;
+  --tint: #e6f0e5;
+  --soft: #f0f4ee;
+  --radius: 1.1rem;
+  --shadow: 0 12px 32px rgb(24 42 35 / 7%);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select, textarea { font: inherit; }
+button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #448d6b; outline-offset: 3px; }
+a { color: var(--accent); text-underline-offset: .2em; }
+:where(.storefront, .admin) :where(button, input, textarea, select, .storefront-action) { min-height: 2.75rem; }
+:where(.storefront, .admin) :where(button, .storefront-action) {
+  border: 1px solid transparent;
+  border-radius: .65rem;
+  background: var(--accent);
+  color: white;
+  padding: .55rem 1rem;
+  text-decoration: none;
+  font-weight: 650;
+  cursor: pointer;
+}
+:where(.storefront, .admin) :where(button, .storefront-action):hover:not(:disabled) { background: var(--accent-hover); }
+:where(.storefront, .admin) button:disabled { opacity: .55; cursor: default; }
+:where(.storefront, .admin) :where(input:not([type=checkbox]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #aebdb1;
+  border-radius: .55rem;
+  padding: .55rem .7rem;
+}
+:where(.storefront, .admin) textarea { min-height: 5rem; resize: vertical; }
