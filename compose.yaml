@@ -3,6 +3,9 @@ services:
     build: ./Backend
     environment:
       ConnectionStrings__Store: "Server=db;Database=Store;User Id=sa;Password=${SQL_SERVER_PASSWORD:?Set SQL_SERVER_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True"
+      Admin__Password: "${STORE_ADMIN_PASSWORD:-}"
+    volumes:
+      - product-photos:/app/wwwroot/uploads
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -11,6 +14,8 @@ services:
 
   frontend:
     build: ./Frontend
+    environment:
+      API_PROXY_TARGET: http://api:8080
     ports:
       - "127.0.0.1:5173:5173"
 
@@ -31,3 +36,4 @@ services:
 
 volumes:
   sql-data:
+  product-photos:

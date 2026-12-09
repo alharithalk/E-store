@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Store.Api.Data;
 using Store.Api.Features.Catalog;
+using Store.Api.Features.Admin;
 
 var migrate = args.Contains("--migrate");
 var seedDemo = migrate && args.Contains("--seed-demo");
 var builder = WebApplication.CreateBuilder(args.Where(arg => arg is not "--migrate" and not "--seed-demo").ToArray());
+builder.Services.AddStoreAdmin();
 builder.Services.AddDbContext<StoreDbContext>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("Store"));
@@ -24,7 +26,9 @@ if (migrate)
 }
 
 app.UseStaticFiles();
+app.UseRateLimiter();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapProductCatalog();
+app.MapStoreAdmin();
 
 app.Run();
