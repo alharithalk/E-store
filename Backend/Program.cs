@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Store.Api.Data;
+using Store.Api.Features.Catalog;
 
 var migrate = args.Contains("--migrate");
 var seedDemo = migrate && args.Contains("--seed-demo");
@@ -24,5 +25,6 @@ if (migrate)
 
 app.UseStaticFiles();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapProductCatalog();
 
 app.Run();
