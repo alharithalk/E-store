@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Checkout, { loadCart, saveCart } from './Checkout'
 import './storefront.css'
 
 type Product = {
@@ -19,6 +20,20 @@ type CatalogState =
 export default function Storefront() {
   const [catalog, setCatalog] = useState<CatalogState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [cart, setCart] = useState(loadCart)
+  const [checkoutPending, setCheckoutPending] = useState(false)
+  const cartCount = Object.values(cart).reduce((count, quantity) => count + quantity, 0)
+
+  function changeQuantity(id: number, quantity: number) {
+    setCart(current => {
+      const updated = { ...current }
+      if (quantity <= 0) delete updated[id]
+      else if (Object.keys(updated).length < 50 || updated[id]) updated[id] = Math.min(quantity, 99)
+      return updated
+    })
+  }
+
+  useEffect(() => saveCart(cart), [cart])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -42,7 +57,10 @@ export default function Storefront() {
     <div className="storefront">
       <header className="storefront-header">
         <a className="storefront-brand" href="/">E-store</a>
-        <a href="/admin">Store admin</a>
+        <nav className="storefront-nav" aria-label="Store navigation">
+          <a href="#cart">Cart ({cartCount})</a>
+          <a href="/admin">Store admin</a>
+        </nav>
       </header>
       <main className="storefront-main">
         <div className="storefront-intro">
@@ -62,14 +80,20 @@ export default function Storefront() {
         {catalog.status === 'ready' && (catalog.products.length === 0
           ? <p className="storefront-notice">No products are available right now.</p>
           : <ul className="storefront-grid" aria-label="Products">
-              {catalog.products.map(product => <ProductCard key={product.id} product={product} />)}
+              {catalog.products.map(product => <ProductCard key={product.id} product={product}
+                disabled={checkoutPending} quantity={cart[product.id] ?? 0} onAdd={() => changeQuantity(product.id, (cart[product.id] ?? 0) + 1)} />)}
             </ul>)}
+        {catalog.status === 'ready' && (
+          <Checkout cart={cart} products={catalog.products} onQuantity={changeQuantity}
+            onPlaced={() => { setCart({}); setAttempt(value => value + 1) }}
+            onPending={setCheckoutPending} onRefresh={() => setAttempt(value => value + 1)} />
+        )}
       </main>
     </div>
   )
 }
 
-function ProductCard({ product }: { product: Product }) {
+function ProductCard({ product, quantity, onAdd, disabled }: { product: Product; quantity: number; disabled: boolean; onAdd: () => void }) {
   const image = product.images[0]
   const [failedImage, setFailedImage] = useState<string>()
   const price = new Intl.NumberFormat('en-OM', {
@@ -93,6 +117,9 @@ function ProductCard({ product }: { product: Product }) {
             {product.inStock ? 'In stock' : 'Out of stock'}
           </span>
         </div>
+        <button type="button" disabled={disabled || !product.inStock || quantity >= 99} onClick={onAdd}>
+          {quantity ? 'Add another' : 'Add to cart'}
+        </button>
       </div>
     </li>
   )
