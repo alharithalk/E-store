@@ -39,6 +39,8 @@ public sealed class StoreDbContext(DbContextOptions<StoreDbContext> options) : D
         order.Property(o => o.CustomerPhone).HasMaxLength(32);
         order.Property(o => o.ShippingAddress).HasMaxLength(500);
         order.Property(o => o.Status).HasMaxLength(20);
+        order.Property(o => o.Carrier).HasMaxLength(100);
+        order.Property(o => o.TrackingNumber).HasMaxLength(100);
         order.Property(o => o.CurrencyCode).HasMaxLength(3).IsUnicode(false);
         order.Property(o => o.Subtotal).HasPrecision(18, 3);
         order.Property(o => o.ShippingFee).HasPrecision(18, 3);

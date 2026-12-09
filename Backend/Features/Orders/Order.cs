@@ -9,6 +9,8 @@ public sealed class Order
     public required string CustomerPhone { get; set; }
     public required string ShippingAddress { get; set; }
     public string Status { get; set; } = "Placed";
+    public string? Carrier { get; set; }
+    public string? TrackingNumber { get; set; }
     public required string CurrencyCode { get; set; }
     public decimal Subtotal { get; set; }
     public decimal ShippingFee { get; set; }
