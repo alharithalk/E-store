@@ -10,7 +10,8 @@ internal static class AdminProducts
     internal static void Map(RouteGroupBuilder admin, int uploadLimit)
     {
         admin.MapGet("/categories", (StoreDbContext db, CancellationToken ct) =>
-            db.Categories.OrderBy(category => category.Name).ToListAsync(ct));
+            db.Categories.OrderBy(category => category.Name)
+                .Select(category => new { category.Id, category.Name, category.Code }).ToListAsync(ct));
         admin.MapGet("/products", List);
         admin.MapPost("/products", (ProductInput input, StoreDbContext db, CancellationToken ct) =>
             Save(null, input, db, ct));
@@ -60,27 +61,34 @@ internal static class AdminProducts
 
     private static async Task<IResult> Save(int? id, ProductInput input, StoreDbContext db, CancellationToken ct)
     {
-        var sku = input.Sku?.Trim();
         var name = input.Name?.Trim();
-        if (string.IsNullOrEmpty(sku) || sku.Length > 64 || string.IsNullOrEmpty(name) || name.Length > 200 ||
+        if (string.IsNullOrEmpty(name) || name.Length > 200 ||
             input.Description?.Length > 2000 || input.Price < 0 || input.Price >= 1_000_000_000_000_000m ||
             decimal.Round(input.Price, 3) != input.Price || input.StockQuantity < 0)
         {
-            return Results.Problem("Enter a valid SKU, name, price and stock quantity.", statusCode: 400);
+            return Results.Problem("Enter a valid name, price and stock quantity.", statusCode: 400);
         }
         if (!await db.Categories.AnyAsync(category => category.Id == input.CategoryId, ct))
         {
             return Results.Problem("Choose an existing category.", statusCode: 400);
         }
 
-        var product = id is int productId
-            ? await db.Products.FindAsync([productId], ct)
-            : new Product { Sku = sku, Name = name };
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        Product? product;
+        if (id is int productId)
+        {
+            product = await db.Products.FindAsync([productId], ct);
+        }
+        else
+        {
+            var sku = await ProductSku.AllocateAsync(db, input.CategoryId, ct);
+            if (sku is null) return Results.Problem("Choose an existing category.", statusCode: 400);
+            product = new Product { Sku = sku, Name = name };
+        }
         if (product is null)
         {
             return Results.NotFound();
         }
-        product.Sku = sku;
         product.Name = name;
         product.Description = input.Description?.Trim();
         product.Price = input.Price;
@@ -99,7 +107,8 @@ internal static class AdminProducts
         {
             return Results.Problem("This SKU already exists.", statusCode: 409);
         }
-        return Results.Ok(new { product.Id });
+        await transaction.CommitAsync(ct);
+        return Results.Ok(new { product.Id, product.Sku });
     }
 
     private static async Task<IResult> Upload(int id, HttpRequest request, IWebHostEnvironment env,
@@ -170,6 +179,6 @@ internal static class AdminProducts
         return header[..4].SequenceEqual("RIFF"u8) && header[8..].SequenceEqual("WEBP"u8) ? ".webp" : null;
     }
 
-    private sealed record ProductInput(string? Sku, string? Name, string? Description, decimal Price,
+    private sealed record ProductInput(string? Name, string? Description, decimal Price,
         int StockQuantity, int CategoryId, bool IsActive);
 }

@@ -23,7 +23,10 @@ public sealed class StoreDbContext(DbContextOptions<StoreDbContext> options) : D
         product.HasOne<Category>().WithMany().HasForeignKey(p => p.CategoryId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<Category>().Property(c => c.Name).HasMaxLength(100);
+        var category = modelBuilder.Entity<Category>();
+        category.Property(c => c.Name).HasMaxLength(100);
+        category.Property(c => c.Code).HasMaxLength(16).IsUnicode(false);
+        category.HasIndex(c => c.Code).IsUnique();
 
         var image = modelBuilder.Entity<ProductImage>();
         image.Property(i => i.StorageKey).HasMaxLength(250);
