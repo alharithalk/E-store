@@ -118,16 +118,20 @@ export default function AdminPanel() {
     <main className="admin">
       <header className="admin-header">
         <h1>Store admin</h1>
-        {signedIn && <button disabled={busy} onClick={() => void perform(async () => {
+        <div className="admin-header-actions">
+          <a href="/">View store</a>
+          {signedIn && <button disabled={busy} onClick={() => void perform(async () => {
           await request('/logout', { method: 'POST' })
           setSignedIn(false)
           setData(undefined)
           setEditing(null)
-        })}>Sign out</button>}
+          })}>Sign out</button>}
+        </div>
       </header>
       {error && <p className="admin-error" role="alert">{error}</p>}
       {signedIn === null && <p>Checking session…</p>}
       {signedIn === false && <form className="admin-card admin-login" onSubmit={signIn}>
+        <h2>Sign in</h2>
         <label>Admin password<input name="password" type="password" required autoComplete="current-password" /></label>
         <button disabled={busy}>Sign in</button>
       </form>}
@@ -142,7 +146,7 @@ export default function AdminPanel() {
           <section className="admin-card">
             <div className="admin-section-header"><h2>Products</h2><button onClick={() => setEditing(null)}>Add product</button></div>
             {data.products.map(product =>
-              <button className="admin-product" key={product.id} onClick={() => setEditing(product)}>
+              <button className="admin-product" aria-pressed={editing?.id === product.id} key={product.id} onClick={() => setEditing(product)}>
                 <span>{product.name}</span><small>{money(product.price)} · {product.stockQuantity} in stock · {product.isActive ? 'Visible' : 'Hidden'}</small>
               </button>)}
           </section>
@@ -196,7 +200,7 @@ export default function AdminPanel() {
 
 function ShipmentCard({ order, busy, save }: { order: Order; busy: boolean; save: (body: string) => void }) {
   return <article className="admin-order">
-    <h3>Order #{order.id} · {order.status}</h3>
+    <h3>Order #{order.id}<span className="admin-order-status">{order.status}</span></h3>
     <p>{order.customerName} · {order.shippingAddress} · {money(order.total, order.currencyCode)}</p>
     <form onSubmit={event => {
       event.preventDefault()
@@ -218,6 +222,10 @@ function ShipmentCard({ order, busy, save }: { order: Order; busy: boolean; save
 function Dashboard({ data }: { data: DashboardData }) {
   return <section>
     <h2>Last 14 days (UTC)</h2>
+    <dl className="admin-metrics">
+      <div className="admin-card"><dt>Orders</dt><dd>{data.days.reduce((sum, day) => sum + day.orders, 0)}</dd></div>
+      <div className="admin-card"><dt>Order value</dt><dd>{money(data.days.reduce((sum, day) => sum + day.value, 0), data.currency)}</dd></div>
+    </dl>
     <div className="admin-grid">
       <Bars title="Daily orders" rows={data.days.map(day => ({ label: day.date.slice(5), value: day.orders }))} />
       <Bars title="Daily order value" rows={data.days.map(day => ({ label: day.date.slice(5), value: day.value }))}
