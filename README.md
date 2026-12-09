@@ -39,3 +39,9 @@ docker compose down
 ```
 
 SQL Server data persists in the `sql-data` volume across restarts. Rebuild the affected service with `docker compose up --build -d` after editing its source.
+
+## Store admin
+
+Set `STORE_ADMIN_PASSWORD` in `.env` to a unique password of at least 16 characters. Rebuild the containers, run the migration command above, and open http://localhost:5173/admin. The local demo uses one password-based admin account.
+
+Use **Products** to add and edit products, update inventory, and upload or reorder photos. Uploaded files persist in the `product-photos` volume. Use **Shipments** to record a carrier, tracking number, and shipment status manually. The **Dashboard** shows 14 UTC days of orders and order value in OMR.

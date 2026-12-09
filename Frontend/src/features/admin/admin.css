@@ -1,0 +1,25 @@
+.admin { max-width: 1160px; margin: 0 auto; padding: 2rem 1rem; font: 16px/1.45 system-ui, sans-serif; color: #172a32; }
+.admin-header, .admin-section-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.admin h1, .admin h2, .admin h3 { margin: 0 0 .75rem; }
+.admin nav { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 1.5rem; }
+.admin button { background: #176659; border: 1px solid #176659; color: white; padding: .55rem .8rem; border-radius: .4rem; cursor: pointer; font: inherit; }
+.admin button:disabled { opacity: .5; cursor: default; }
+.admin nav button[aria-pressed=false] { color: #176659; background: white; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 1rem; align-items: start; }
+.admin-card { padding: 1rem; background: #f4f8f6; border: 1px solid #d7e5e0; border-radius: .65rem; }
+.admin-login { max-width: 360px; }
+.admin form { display: grid; gap: .75rem; justify-items: start; }
+.admin label { display: grid; gap: .25rem; width: 100%; }
+.admin input, .admin textarea, .admin select { box-sizing: border-box; min-width: 0; width: 100%; font: inherit; padding: .45rem; border: 1px solid #819b94; border-radius: .3rem; }
+.admin label.admin-check { display: flex; align-items: center; }
+.admin-check input { width: auto; }
+.admin-pair { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.admin-error { color: #8e1a22; }
+.admin button.admin-product { display: grid; width: 100%; text-align: left; color: #172a32; background: white; border-color: #d7e5e0; margin-top: .5rem; }
+.admin-photos { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.admin-photos img { width: 88px; height: 72px; object-fit: cover; border-radius: .3rem; }
+.admin form + h3 { margin-top: 1.25rem; }
+.admin-order { border-top: 1px solid #d7e5e0; padding: 1rem 0; }
+.admin-bar { display: grid; grid-template-columns: 5rem 1fr auto; gap: .65rem; align-items: center; margin: .2rem 0; font-size: .88rem; }
+.admin-bar-track { background: #dce9e5; border-radius: .3rem; height: .5rem; overflow: hidden; }
+.admin-bar-track span { display: block; height: 100%; background: #176659; }

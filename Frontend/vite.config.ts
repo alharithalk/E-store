@@ -6,5 +6,10 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     strictPort: true,
+    proxy: Object.fromEntries(
+      ['/api', '/demo', '/uploads'].map(path => [
+        path, process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
+      ]),
+    ),
   },
 })

@@ -1,0 +1,243 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import './admin.css'
+
+type Category = { id: number; name: string }
+type ProductInput = {
+  sku: string; name: string; description: string | null; price: number
+  stockQuantity: number; categoryId: number; isActive: boolean
+}
+type Product = ProductInput & { id: number; images: { id: number; url: string; altText: string | null }[] }
+type Order = {
+  id: number; customerName: string; shippingAddress: string; status: string
+  carrier: string | null; trackingNumber: string | null; total: number; currencyCode: string
+}
+type DashboardData = {
+  days: { date: string; orders: number; value: number }[]
+  statuses: { status: string; count: number }[]
+  currency: string
+}
+type Tab = 'Dashboard' | 'Products' | 'Shipments'
+type AdminData = { categories: Category[]; products: Product[]; orders: Order[]; dashboard: DashboardData }
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const headers = new Headers(options?.headers)
+  if (options?.method) headers.set('X-Store-Admin', '1')
+  if (typeof options?.body === 'string') headers.set('Content-Type', 'application/json')
+  const response = await fetch('/api/admin' + path, { ...options, headers })
+  if (!response.ok) {
+    const details = await response.json().catch(() => null)
+    throw new Error(details?.detail ?? (response.status === 401 ? 'Sign in with the admin password.' : 'The request failed.'))
+  }
+  return response.headers.get('content-type')?.includes('application/json')
+    ? await response.json() as T
+    : undefined as T
+}
+
+const money = (value: number, currency = 'OMR') =>
+  new Intl.NumberFormat('en-OM', { style: 'currency', currency }).format(value)
+
+export default function AdminPanel() {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null)
+  const [tab, setTab] = useState<Tab>('Dashboard')
+  const [data, setData] = useState<AdminData>()
+  const [editing, setEditing] = useState<Product | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function refresh() {
+    const [categories, products, orders, dashboard] = await Promise.all([
+      request<Category[]>('/categories'), request<Product[]>('/products'),
+      request<Order[]>('/orders'), request<DashboardData>('/dashboard'),
+    ])
+    setData({ categories, products, orders, dashboard })
+  }
+
+  useEffect(() => {
+    request('/session').then(() => setSignedIn(true), () => setSignedIn(false))
+  }, [])
+
+  useEffect(() => {
+    if (signedIn) void refresh().catch((problem: Error) => setError(problem.message))
+  }, [signedIn])
+
+  async function perform(action: () => Promise<void>) {
+    setError('')
+    setBusy(true)
+    try { await action() }
+    catch (problem) { setError(problem instanceof Error ? problem.message : 'Something went wrong.') }
+    finally { setBusy(false) }
+  }
+
+  function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const password = new FormData(event.currentTarget).get('password')
+    void perform(async () => {
+      await request('/login', { method: 'POST', body: JSON.stringify({ password }) })
+      setSignedIn(true)
+    })
+  }
+
+  function saveProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const product: ProductInput = {
+      sku: String(form.get('sku')), name: String(form.get('name')),
+      description: String(form.get('description')), price: Number(form.get('price')),
+      stockQuantity: Number(form.get('stockQuantity')), categoryId: Number(form.get('categoryId')),
+      isActive: form.has('isActive'),
+    }
+    void perform(async () => {
+      const saved = await request<{ id: number }>(editing ? '/products/' + editing.id : '/products', {
+        method: editing ? 'PUT' : 'POST', body: JSON.stringify(product),
+      })
+      await refresh()
+      setEditing({ ...product, id: saved.id, images: editing?.images ?? [] })
+    })
+  }
+
+  function upload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const body = new FormData(form)
+    const file = body.get('file')
+    if (file instanceof File && file.size > 5 * 1024 * 1024) {
+      setError('Choose an image up to 5 MB.')
+      return
+    }
+    void perform(async () => {
+      await request('/products/' + editing?.id + '/images', { method: 'POST', body })
+      form.reset()
+      await refresh()
+    })
+  }
+
+  const images = data?.products.find(product => product.id === editing?.id)?.images ?? []
+
+  return (
+    <main className="admin">
+      <header className="admin-header">
+        <h1>Store admin</h1>
+        {signedIn && <button disabled={busy} onClick={() => void perform(async () => {
+          await request('/logout', { method: 'POST' })
+          setSignedIn(false)
+          setData(undefined)
+          setEditing(null)
+        })}>Sign out</button>}
+      </header>
+      {error && <p className="admin-error" role="alert">{error}</p>}
+      {signedIn === null && <p>Checking session…</p>}
+      {signedIn === false && <form className="admin-card admin-login" onSubmit={signIn}>
+        <label>Admin password<input name="password" type="password" required autoComplete="current-password" /></label>
+        <button disabled={busy}>Sign in</button>
+      </form>}
+      {signedIn && <>
+        <nav aria-label="Store admin sections">
+          {(['Dashboard', 'Products', 'Shipments'] as const).map(section =>
+            <button key={section} aria-pressed={tab === section} onClick={() => setTab(section)}>{section}</button>)}
+        </nav>
+        {!data && <p>Loading store data…</p>}
+        {data && tab === 'Dashboard' && <Dashboard data={data.dashboard} />}
+        {data && tab === 'Products' && <div className="admin-grid">
+          <section className="admin-card">
+            <div className="admin-section-header"><h2>Products</h2><button onClick={() => setEditing(null)}>Add product</button></div>
+            {data.products.map(product =>
+              <button className="admin-product" key={product.id} onClick={() => setEditing(product)}>
+                <span>{product.name}</span><small>{money(product.price)} · {product.stockQuantity} in stock · {product.isActive ? 'Visible' : 'Hidden'}</small>
+              </button>)}
+          </section>
+          <section className="admin-card">
+            <h2>{editing ? 'Edit product' : 'New product'}</h2>
+            <form key={editing?.id ?? 'new'} onSubmit={saveProduct}>
+              <label>Name<input name="name" maxLength={200} required defaultValue={editing?.name} /></label>
+              <label>SKU<input name="sku" maxLength={64} required defaultValue={editing?.sku} /></label>
+              <label>Description<textarea name="description" maxLength={2000} defaultValue={editing?.description ?? ''} /></label>
+              <label>Category<select name="categoryId" defaultValue={editing?.categoryId}>
+                {data.categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+              </select></label>
+              <div className="admin-pair">
+                <label>Price (OMR)<input name="price" type="number" min="0" step="0.001" required defaultValue={editing?.price} /></label>
+                <label>Stock<input name="stockQuantity" type="number" min="0" step="1" required defaultValue={editing?.stockQuantity ?? 0} /></label>
+              </div>
+              <label className="admin-check"><input name="isActive" type="checkbox" defaultChecked={editing?.isActive ?? true} />Visible in catalog</label>
+              <button disabled={busy || !data.categories.length}>Save product</button>
+            </form>
+            {editing && <>
+              <h3>Product photos</h3>
+              <div className="admin-photos">{images.map((image, index) =>
+                <div key={image.id}>
+                  <img src={image.url} alt={image.altText ?? ''} />
+                  {index > 0 && <button disabled={busy} onClick={() => void perform(async () => {
+                    await request('/products/' + editing.id + '/images/' + image.id + '/move-up', { method: 'POST' })
+                    await refresh()
+                  })}>Move up</button>}
+                </div>)}</div>
+              <form onSubmit={upload}>
+                <label>Photo<input name="file" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
+                <label>Alt text<input name="altText" maxLength={200} /></label>
+                <button disabled={busy}>Upload photo</button>
+              </form>
+            </>}
+          </section>
+        </div>}
+        {data && tab === 'Shipments' && <section className="admin-card">
+          <h2>Shipments</h2>
+          {!data.orders.length && <p>No orders yet.</p>}
+          {data.orders.map(order => <ShipmentCard key={order.id + order.status} order={order} busy={busy}
+            save={body => void perform(async () => {
+              await request('/orders/' + order.id + '/shipment', { method: 'PUT', body })
+              await refresh()
+            })} />)}
+        </section>}
+      </>}
+    </main>
+  )
+}
+
+function ShipmentCard({ order, busy, save }: { order: Order; busy: boolean; save: (body: string) => void }) {
+  return <article className="admin-order">
+    <h3>Order #{order.id} · {order.status}</h3>
+    <p>{order.customerName} · {order.shippingAddress} · {money(order.total, order.currencyCode)}</p>
+    <form onSubmit={event => {
+      event.preventDefault()
+      save(JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))))
+    }}>
+      <div className="admin-pair">
+        <label>Carrier<input name="carrier" maxLength={100} defaultValue={order.carrier ?? ''} required /></label>
+        <label>Tracking number<input name="trackingNumber" maxLength={100} defaultValue={order.trackingNumber ?? ''} required /></label>
+      </div>
+      <label>Status<select name="status" defaultValue={order.status === 'Placed' ? 'Shipped' : order.status === 'Fulfilled' ? 'Delivered' : order.status}>
+        {order.status !== 'Delivered' && order.status !== 'Fulfilled' && <option>Shipped</option>}
+        {order.status !== 'Placed' && <option>Delivered</option>}
+      </select></label>
+      <button disabled={busy}>Save shipment</button>
+    </form>
+  </article>
+}
+
+function Dashboard({ data }: { data: DashboardData }) {
+  return <section>
+    <h2>Last 14 days (UTC)</h2>
+    <div className="admin-grid">
+      <Bars title="Daily orders" rows={data.days.map(day => ({ label: day.date.slice(5), value: day.orders }))} />
+      <Bars title="Daily order value" rows={data.days.map(day => ({ label: day.date.slice(5), value: day.value }))}
+        format={value => money(value, data.currency)} />
+      <Bars title="Shipment status" rows={data.statuses.map(status => ({ label: status.status, value: status.count }))} />
+    </div>
+  </section>
+}
+
+function Bars({ title, rows, format = value => value }: {
+  title: string; rows: { label: string; value: number }[]; format?: (value: number) => ReactNode
+}) {
+  const max = Math.max(1, ...rows.map(row => row.value))
+  return <section className="admin-card">
+    <h3>{title}</h3>
+    {!rows.length && <p>No orders in this period.</p>}
+    {rows.map(row => <div className="admin-bar" key={row.label}>
+      <span>{row.label}</span>
+      <span aria-hidden="true" className="admin-bar-track"><span style={{ width: row.value / max * 100 + '%' }} /></span>
+      <span>{format(row.value)}</span>
+    </div>)}
+  </section>
+}
