@@ -4,10 +4,10 @@ import './admin.css'
 
 type Category = { id: number; name: string }
 type ProductInput = {
-  sku: string; name: string; description: string | null; price: number
+  name: string; description: string | null; price: number
   stockQuantity: number; categoryId: number; isActive: boolean
 }
-type Product = ProductInput & { id: number; images: { id: number; url: string; altText: string | null }[] }
+type Product = ProductInput & { id: number; sku: string; images: { id: number; url: string; altText: string | null }[] }
 type Order = {
   id: number; customerName: string; shippingAddress: string; status: string
   carrier: string | null; trackingNumber: string | null; total: number; currencyCode: string
@@ -82,17 +82,17 @@ export default function AdminPanel() {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const product: ProductInput = {
-      sku: String(form.get('sku')), name: String(form.get('name')),
+      name: String(form.get('name')),
       description: String(form.get('description')), price: Number(form.get('price')),
       stockQuantity: Number(form.get('stockQuantity')), categoryId: Number(form.get('categoryId')),
       isActive: form.has('isActive'),
     }
     void perform(async () => {
-      const saved = await request<{ id: number }>(editing ? '/products/' + editing.id : '/products', {
+      const saved = await request<{ id: number; sku: string }>(editing ? '/products/' + editing.id : '/products', {
         method: editing ? 'PUT' : 'POST', body: JSON.stringify(product),
       })
       await refresh()
-      setEditing({ ...product, id: saved.id, images: editing?.images ?? [] })
+      setEditing({ ...product, id: saved.id, sku: saved.sku, images: editing?.images ?? [] })
     })
   }
 
@@ -154,7 +154,7 @@ export default function AdminPanel() {
             <h2>{editing ? 'Edit product' : 'New product'}</h2>
             <form key={editing?.id ?? 'new'} onSubmit={saveProduct}>
               <label>Name<input name="name" maxLength={200} required defaultValue={editing?.name} /></label>
-              <label>SKU<input name="sku" maxLength={64} required defaultValue={editing?.sku} /></label>
+              {editing && <label>SKU<input value={editing.sku} readOnly /></label>}
               <label>Description<textarea name="description" maxLength={2000} defaultValue={editing?.description ?? ''} /></label>
               <label>Category<select name="categoryId" defaultValue={editing?.categoryId}>
                 {data.categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}

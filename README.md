@@ -49,3 +49,7 @@ Use **Products** to add and edit products, update inventory, and upload or reord
 ## Guest checkout
 
 Open http://localhost:5173, add products to the cart, and enter delivery details to place a local order. Checkout uses payment on delivery and a flat OMR 1.000 delivery fee. The order number appears on confirmation. The order and its shipment status are available in the admin panel.
+
+## Demo categories and SKUs
+
+Run `docker compose run --build --rm api --migrate --seed-demo` to load the sample catalog and photos. The catalog includes Clothing (`clo`), Home & Living (`hom`), Kitchen (`kit`), Stationery (`sta`), Tech (`tec`), and Accessories (`acc`). New products get the next SKU for their category, such as `clo-001`. An existing product keeps its assigned SKU if you move it to another category.

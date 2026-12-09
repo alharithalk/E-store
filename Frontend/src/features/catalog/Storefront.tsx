@@ -8,7 +8,7 @@ type Product = {
   price: number
   currency: string
   inStock: boolean
-  category: { name: string }
+  category: { id: number; name: string }
   images: { url: string; altText: string | null }[]
 }
 
@@ -20,6 +20,7 @@ type CatalogState =
 export default function Storefront() {
   const [catalog, setCatalog] = useState<CatalogState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [categoryId, setCategoryId] = useState('')
   const [cart, setCart] = useState(loadCart)
   const [checkoutPending, setCheckoutPending] = useState(false)
   const cartCount = Object.values(cart).reduce((count, quantity) => count + quantity, 0)
@@ -53,6 +54,12 @@ export default function Storefront() {
     return () => controller.abort()
   }, [attempt])
 
+  const products = catalog.status === 'ready' ? catalog.products : []
+  const categories = Array.from(new Map(products.map(product => [product.category.id, product.category])).values())
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const currentCategory = categories.find(category => String(category.id) === categoryId)
+  const visibleProducts = currentCategory ? products.filter(product => product.category.id === currentCategory.id) : products
+
   return (
     <div className="storefront">
       <header className="storefront-header">
@@ -71,7 +78,18 @@ export default function Storefront() {
           </div>
           <img className="storefront-hero-image" src="/store-hero.jpg" alt="" fetchPriority="high" />
         </div>
-        <h2 className="storefront-section-title" id="products">Products</h2>
+        <div className="storefront-catalog-header" id="products">
+          <h2 className="storefront-section-title">Products</h2>
+          {categories.length > 1 && (
+            <label className="storefront-category-filter">
+              Category
+              <select value={currentCategory?.id ?? ''} onChange={event => setCategoryId(event.target.value)}>
+                <option value="">All categories</option>
+                {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
         {catalog.status === 'loading' && <p role="status">Loading products…</p>}
         {catalog.status === 'error' && (
           <div className="storefront-notice" role="alert">
@@ -85,7 +103,7 @@ export default function Storefront() {
         {catalog.status === 'ready' && (catalog.products.length === 0
           ? <p className="storefront-notice">No products are available right now.</p>
           : <ul className="storefront-grid" aria-label="Products">
-              {catalog.products.map(product => <ProductCard key={product.id} product={product}
+              {visibleProducts.map(product => <ProductCard key={product.id} product={product}
                 disabled={checkoutPending} quantity={cart[product.id] ?? 0} onAdd={() => changeQuantity(product.id, (cart[product.id] ?? 0) + 1)} />)}
             </ul>)}
         {catalog.status === 'ready' && (
