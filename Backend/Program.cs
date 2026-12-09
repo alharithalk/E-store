@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Store.Api.Data;
 using Store.Api.Features.Catalog;
 using Store.Api.Features.Admin;
+using Store.Api.Features.Orders;
 
 var migrate = args.Contains("--migrate");
 var seedDemo = migrate && args.Contains("--seed-demo");
@@ -30,5 +31,6 @@ app.UseRateLimiter();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapProductCatalog();
 app.MapStoreAdmin();
+app.MapCheckout();
 
 app.Run();
