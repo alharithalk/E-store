@@ -17,8 +17,21 @@ internal static class AdminOrders
                     order.Status, order.Carrier, order.ShipmentCompanyId,
                     order.TrackingNumber, order.Total, order.CurrencyCode, order.CreatedAtUtc
                 }).ToListAsync(ct));
+        admin.MapGet("/orders/{id:int}", GetOrderDetails);
         admin.MapPut("/orders/{id:int}/shipment", UpdateShipment);
         admin.MapGet("/dashboard", Dashboard);
+    }
+
+    private static async Task<IResult> GetOrderDetails(int id, StoreDbContext db, CancellationToken ct)
+    {
+        var order = await db.Orders.AsNoTracking().Where(row => row.Id == id)
+            .Select(row => new
+            {
+                row.CustomerPhone, row.CustomerEmail, row.Subtotal, row.ShippingFee, row.Total, row.CurrencyCode,
+                Items = db.OrderItems.Where(item => item.OrderId == row.Id).OrderBy(item => item.Id)
+                    .Select(item => new { item.Id, item.ProductName, item.ProductSku, item.Quantity, item.UnitPrice }).ToList()
+            }).SingleOrDefaultAsync(ct);
+        return order is null ? Results.NotFound() : Results.Ok(order);
     }
 
     private static async Task<IResult> UpdateShipment(int id, Shipment input, StoreDbContext db, CancellationToken ct)
