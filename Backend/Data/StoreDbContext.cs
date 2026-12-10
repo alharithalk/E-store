@@ -37,6 +37,8 @@ public sealed class StoreDbContext(DbContextOptions<StoreDbContext> options) : D
 
         var order = modelBuilder.Entity<Order>();
         order.HasIndex(o => o.CheckoutRequestId).IsUnique();
+        order.Property(o => o.TrackingToken).HasDefaultValueSql("NEWID()");
+        order.HasIndex(o => o.TrackingToken).IsUnique();
         order.Property(o => o.CustomerName).HasMaxLength(150);
         order.Property(o => o.CustomerEmail).HasMaxLength(254);
         order.Property(o => o.CustomerPhone).HasMaxLength(32);
