@@ -81,6 +81,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
     submitting.current = true
     setPending(true)
     onPending(true)
+    setReceipt(undefined)
     setError('')
     try {
       const requestId = localStorage.getItem(requestKey) ?? crypto.randomUUID()
@@ -95,12 +96,15 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
         }),
       })
       if (!response.ok) {
+        const problem = await response.json().catch(() => null)
         if (response.status === 409) {
+          if (problem?.type === '/problems/checkout-request-changed' && localStorage.getItem(requestKey) === requestId) {
+            localStorage.removeItem(requestKey)
+          }
           onRefresh()
           setDeliveryError(false)
           setDeliveryAttempt(current => current + 1)
         }
-        const problem = await response.json().catch(() => null)
         throw new Error(problem?.detail ?? 'Could not place your order. Try again.')
       }
       const order: Receipt = await response.json()
