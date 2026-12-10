@@ -8,9 +8,11 @@ type ProductInput = {
   stockQuantity: number; categoryId: number; isActive: boolean
 }
 type Product = ProductInput & { id: number; sku: string; images: { id: number; url: string; altText: string | null }[] }
+type ShipmentCompany = { id: number; name: string; price: number }
 type Order = {
   id: number; customerName: string; shippingAddress: string; status: string
   carrier: string | null; trackingNumber: string | null; total: number; currencyCode: string
+  shipmentCompanyId: number | null; governorate: string | null; wilaya: string | null
 }
 type DashboardData = {
   days: { date: string; orders: number; value: number }[]
@@ -18,7 +20,7 @@ type DashboardData = {
   currency: string
 }
 type Tab = 'Dashboard' | 'Products' | 'Shipments'
-type AdminData = { categories: Category[]; products: Product[]; orders: Order[]; dashboard: DashboardData }
+type AdminData = { categories: Category[]; products: Product[]; orders: Order[]; dashboard: DashboardData; companies: ShipmentCompany[] }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const headers = new Headers(options?.headers)
@@ -46,11 +48,12 @@ export default function AdminPanel() {
   const [error, setError] = useState('')
 
   async function refresh() {
-    const [categories, products, orders, dashboard] = await Promise.all([
+    const [categories, products, orders, dashboard, companies] = await Promise.all([
       request<Category[]>('/categories'), request<Product[]>('/products'),
       request<Order[]>('/orders'), request<DashboardData>('/dashboard'),
+      request<ShipmentCompany[]>('/shipment-companies'),
     ])
-    setData({ categories, products, orders, dashboard })
+    setData({ categories, products, orders, dashboard, companies })
   }
 
   useEffect(() => {
@@ -184,31 +187,70 @@ export default function AdminPanel() {
             </>}
           </section>
         </div>}
-        {data && tab === 'Shipments' && <section className="admin-card">
+        {data && tab === 'Shipments' && <div className="admin-shipment-sections">
+          <section className="admin-card">
+            <h2>Shipment companies</h2>
+            <ul className="admin-shipment-companies">
+              {data.companies.map(company => <li key={company.id}>
+                <strong>{company.name}</strong><span>{money(company.price)}</span>
+              </li>)}
+            </ul>
+            <form onSubmit={event => {
+              event.preventDefault()
+              const form = event.currentTarget
+              const fields = new FormData(form)
+              void perform(async () => {
+                await request('/shipment-companies', {
+                  method: 'POST',
+                  body: JSON.stringify({ name: fields.get('name'), price: Number(fields.get('price')) }),
+                })
+                form.reset()
+                await refresh()
+              })
+            }}>
+              <div className="admin-pair">
+                <label>Company name<input name="name" maxLength={100} required /></label>
+                <label>Delivery price (OMR)<input name="price" type="number" min="0" step="0.001" required /></label>
+              </div>
+              <button disabled={busy}>Add shipment company</button>
+            </form>
+          </section>
+          <section className="admin-card">
           <h2>Shipments</h2>
           {!data.orders.length && <p>No orders yet.</p>}
-          {data.orders.map(order => <ShipmentCard key={order.id + order.status} order={order} busy={busy}
+          {data.orders.map(order => <ShipmentCard key={order.id + order.status} order={order} companies={data.companies} busy={busy}
             save={body => void perform(async () => {
               await request('/orders/' + order.id + '/shipment', { method: 'PUT', body })
               await refresh()
             })} />)}
-        </section>}
+          </section>
+        </div>}
       </>}
     </main>
   )
 }
 
-function ShipmentCard({ order, busy, save }: { order: Order; busy: boolean; save: (body: string) => void }) {
+function ShipmentCard({ order, companies, busy, save }: {
+  order: Order; companies: ShipmentCompany[]; busy: boolean; save: (body: string) => void
+}) {
   return <article className="admin-order">
     <h3>Order #{order.id}<span className="admin-order-status">{order.status}</span></h3>
-    <p>{order.customerName} · {order.shippingAddress} · {money(order.total, order.currencyCode)}</p>
+    <p>{[order.customerName, order.governorate, order.wilaya, order.shippingAddress, money(order.total, order.currencyCode)]
+      .filter(Boolean).join(' · ')}</p>
+    {order.carrier && order.shipmentCompanyId === null && <p>Previous carrier: {order.carrier}</p>}
     <form onSubmit={event => {
       event.preventDefault()
-      save(JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))))
+      const fields = new FormData(event.currentTarget)
+      save(JSON.stringify({ status: fields.get('status'), shipmentCompanyId: Number(fields.get('shipmentCompanyId')) }))
     }}>
       <div className="admin-pair">
-        <label>Carrier<input name="carrier" maxLength={100} defaultValue={order.carrier ?? ''} required /></label>
-        <label>Tracking number<input name="trackingNumber" maxLength={100} defaultValue={order.trackingNumber ?? ''} required /></label>
+        <label>Carrier
+          <select name="shipmentCompanyId" defaultValue={order.shipmentCompanyId ?? ''} required>
+            <option value="">Select a company</option>
+            {companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
+          </select>
+        </label>
+        <label>Tracking number<input value={order.trackingNumber ?? 'Assigned when saved'} readOnly /></label>
       </div>
       <label>Status<select name="status" defaultValue={order.status === 'Placed' ? 'Shipped' : order.status === 'Fulfilled' ? 'Delivered' : order.status}>
         {order.status !== 'Delivered' && order.status !== 'Fulfilled' && <option>Shipped</option>}
