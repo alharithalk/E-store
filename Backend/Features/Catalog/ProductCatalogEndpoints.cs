@@ -18,7 +18,7 @@ internal static class ProductCatalogEndpoints
         return Results.Ok(products.Select(product => new
         {
             product.Id, product.Sku, product.Name, product.Price, Currency = "OMR",
-            InStock = product.StockQuantity > 0, product.Category,
+            product.StockQuantity, InStock = product.StockQuantity > 0, product.Category,
             Images = product.Images.Select(PublicImage)
         }));
     }
