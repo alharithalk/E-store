@@ -17,6 +17,7 @@ internal static class AdminProducts
             Save(null, input, db, ct));
         admin.MapPut("/products/{id:int}", (int id, ProductInput input, StoreDbContext db, CancellationToken ct) =>
             Save(id, input, db, ct));
+        admin.MapPut("/products/{id:int}/stock", UpdateStock);
         admin.MapPost("/products/{id:int}/images",
             (int id, HttpRequest request, IWebHostEnvironment env, StoreDbContext db, CancellationToken ct) =>
                 Upload(id, request, env, db, uploadLimit, ct));
@@ -92,11 +93,11 @@ internal static class AdminProducts
         product.Name = name;
         product.Description = input.Description?.Trim();
         product.Price = input.Price;
-        product.StockQuantity = input.StockQuantity;
         product.CategoryId = input.CategoryId;
         product.IsActive = input.IsActive;
         if (id is null)
         {
+            product.StockQuantity = input.StockQuantity;
             db.Products.Add(product);
         }
         try
@@ -109,6 +110,23 @@ internal static class AdminProducts
         }
         await transaction.CommitAsync(ct);
         return Results.Ok(new { product.Id, product.Sku });
+    }
+
+    private static async Task<IResult> UpdateStock(int id, StockInput input, StoreDbContext db, CancellationToken ct)
+    {
+        if (input.ExpectedStockQuantity is not int expected || expected < 0 ||
+            input.StockQuantity is not int quantity || quantity < 0)
+        {
+            return Results.Problem("Enter a whole stock quantity of zero or more.", statusCode: 400);
+        }
+
+        var product = db.Products.Where(row => row.Id == id);
+        var updated = await product.Where(row => row.StockQuantity == expected)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.StockQuantity, quantity), ct);
+        if (updated > 0) return Results.NoContent();
+        if (!await product.AnyAsync(ct)) return Results.NotFound();
+        return Results.Problem("Stock changed since you opened this form. Review the latest quantity and try again.",
+            statusCode: 409);
     }
 
     private static async Task<IResult> Upload(int id, HttpRequest request, IWebHostEnvironment env,
@@ -181,4 +199,5 @@ internal static class AdminProducts
 
     private sealed record ProductInput(string? Name, string? Description, decimal Price,
         int StockQuantity, int CategoryId, bool IsActive);
+    private sealed record StockInput(int? ExpectedStockQuantity, int? StockQuantity);
 }
