@@ -14,6 +14,10 @@ type Order = {
   carrier: string | null; trackingNumber: string | null; total: number; currencyCode: string
   shipmentCompanyId: number | null; governorate: string | null; wilaya: string | null
 }
+type OrderDetails = {
+  customerPhone: string; customerEmail: string; subtotal: number; shippingFee: number; total: number; currencyCode: string
+  items: { id: number; productName: string; productSku: string; quantity: number; unitPrice: number }[]
+}
 type DashboardData = {
   days: { date: string; orders: number; value: number }[]
   statuses: { status: string; count: number }[]
@@ -269,6 +273,7 @@ function ShipmentCard({ order, companies, busy, save }: {
     <h3>Order #{order.id}<span className="admin-order-status">{order.status}</span></h3>
     <p>{[order.customerName, order.governorate, order.wilaya, order.shippingAddress, money(order.total, order.currencyCode)]
       .filter(Boolean).join(' · ')}</p>
+    <PackingDetails orderId={order.id} />
     {order.carrier && order.shipmentCompanyId === null && <p>Previous carrier: {order.carrier}</p>}
     <form onSubmit={event => {
       event.preventDefault()
@@ -291,6 +296,57 @@ function ShipmentCard({ order, companies, busy, save }: {
       <button disabled={busy}>Save shipment</button>
     </form>
   </article>
+}
+
+function PackingDetails({ orderId }: { orderId: number }) {
+  const [order, setOrder] = useState<OrderDetails>()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function load() {
+    setLoading(true)
+    setError('')
+    try {
+      setOrder(await request<OrderDetails>('/orders/' + orderId))
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Could not load order details.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return <details className="admin-packing" onToggle={event => {
+    if (event.currentTarget.open && !order && !loading) void load()
+  }}>
+    <summary>View packing details</summary>
+    {loading && <p role="status">Loading order details…</p>}
+    {error && <div className="admin-error" role="alert">
+      <p>{error}</p>
+      <button type="button" onClick={() => void load()}>Try again</button>
+    </div>}
+    {order && <>
+      {order.items.length > 0 ? <div className="admin-packing-table">
+        <table aria-label={'Items to pack for order ' + orderId}>
+          <thead><tr>
+            <th scope="col">Product</th><th scope="col">SKU</th><th scope="col">Quantity</th><th scope="col">Unit price</th>
+          </tr></thead>
+          <tbody>{order.items.map(item => <tr key={item.id}>
+            <th scope="row">{item.productName}</th>
+            <td>{item.productSku}</td>
+            <td><strong>{item.quantity}</strong></td>
+            <td>{money(item.unitPrice, order.currencyCode)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div> : <p>No packing items were recorded for this order.</p>}
+      <dl className="admin-packing-summary">
+        <div><dt>Customer phone</dt><dd>{order.customerPhone}</dd></div>
+        <div><dt>Customer email</dt><dd>{order.customerEmail}</dd></div>
+        <div><dt>Subtotal</dt><dd>{money(order.subtotal, order.currencyCode)}</dd></div>
+        <div><dt>Delivery fee</dt><dd>{money(order.shippingFee, order.currencyCode)}</dd></div>
+        <div><dt>Order total</dt><dd>{money(order.total, order.currencyCode)}</dd></div>
+      </dl>
+    </>}
+  </details>
 }
 
 function Dashboard({ data }: { data: DashboardData }) {
