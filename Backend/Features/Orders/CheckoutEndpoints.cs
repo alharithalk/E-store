@@ -29,11 +29,22 @@ internal static class CheckoutEndpoints
         }
 
         var existing = await FindOrder(db, request.RequestId, ct);
-        if (existing is not null) return ExistingReceipt(existing, name, email, phone, address);
+        if (existing is not null) return ExistingReceipt(existing, name, email, phone, address, request.Governorate, request.Wilaya);
+
+        if (!OmanDeliveryAreas.Contains(request.Governorate, request.Wilaya) ||
+            request.ShipmentCompanyId <= 0 || request.ExpectedShippingFee is null)
+        {
+            return Results.Problem("Choose a valid governorate, wilaya, and shipment company.", statusCode: 400);
+        }
 
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            var company = await db.ShipmentCompanies.FindAsync([request.ShipmentCompanyId], ct);
+            if (company is null || company.Price != request.ExpectedShippingFee)
+            {
+                return Results.Problem("The delivery option changed. Review the delivery price and try again.", statusCode: 409);
+            }
             var order = new Order
             {
                 CheckoutRequestId = request.RequestId,
@@ -42,11 +53,17 @@ internal static class CheckoutEndpoints
                 CustomerPhone = phone,
                 ShippingAddress = address,
                 CurrencyCode = "OMR",
-                ShippingFee = 1m,
+                Governorate = request.Governorate,
+                Wilaya = request.Wilaya,
+                ShipmentCompanyId = company.Id,
+                Carrier = company.Name,
+                ShippingFee = company.Price,
                 CreatedAtUtc = DateTimeOffset.UtcNow
             };
             db.Orders.Add(order);
             await db.SaveChangesAsync(ct);
+
+            order.TrackingNumber = DeliveryOptions.TrackingNumber(order.Id);
 
             foreach (var line in lines.OrderBy(line => line.ProductId))
             {
@@ -81,18 +98,20 @@ internal static class CheckoutEndpoints
         {
             existing = await FindOrder(db, request.RequestId, ct);
             if (existing is null) throw;
-            return ExistingReceipt(existing, name, email, phone, address);
+            return ExistingReceipt(existing, name, email, phone, address, request.Governorate, request.Wilaya);
         }
     }
 
     private static Task<Order?> FindOrder(StoreDbContext db, Guid requestId, CancellationToken ct) =>
         db.Orders.AsNoTracking().SingleOrDefaultAsync(order => order.CheckoutRequestId == requestId, ct);
 
-    private static IResult ExistingReceipt(Order order, string name, string email, string phone, string address)
+    private static IResult ExistingReceipt(Order order, string name, string email, string phone, string address,
+        string? governorate, string? wilaya)
     {
         if (order.CustomerName != name ||
             !string.Equals(order.CustomerEmail, email, StringComparison.OrdinalIgnoreCase) ||
-            order.CustomerPhone != phone || order.ShippingAddress != address)
+            order.CustomerPhone != phone || order.ShippingAddress != address ||
+            (order.Governorate is not null && (order.Governorate != governorate || order.Wilaya != wilaya)))
         {
             return Results.Conflict();
         }
@@ -102,9 +121,10 @@ internal static class CheckoutEndpoints
     private static IResult Receipt(Order order) => Results.Ok(new
     {
         OrderNumber = order.Id, order.Status, order.CurrencyCode, order.Subtotal, order.ShippingFee, order.Total,
-        order.TrackingToken
+        order.TrackingToken, order.Carrier, order.TrackingNumber
     });
 
-    private sealed record Checkout(Guid RequestId, string? Name, string? Email, string? Phone, string? Address, Item[]? Items);
+    private sealed record Checkout(Guid RequestId, string? Name, string? Email, string? Phone, string? Address, Item[]? Items,
+        string? Governorate, string? Wilaya, int ShipmentCompanyId, decimal? ExpectedShippingFee);
     private sealed record Item(int ProductId, int Quantity, decimal UnitPrice);
 }
