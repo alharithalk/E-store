@@ -50,6 +50,7 @@ public sealed class StoreDbContext(DbContextOptions<StoreDbContext> options) : D
         order.HasOne<ShipmentCompany>().WithMany().HasForeignKey(o => o.ShipmentCompanyId)
             .OnDelete(DeleteBehavior.Restrict);
         order.HasIndex(o => o.CheckoutRequestId).IsUnique();
+        order.Property(o => o.CheckoutFingerprint).HasMaxLength(64).IsUnicode(false);
         order.Property(o => o.TrackingToken).HasDefaultValueSql("NEWID()");
         order.HasIndex(o => o.TrackingToken).IsUnique();
         order.Property(o => o.CustomerName).HasMaxLength(150);

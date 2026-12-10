@@ -143,6 +143,11 @@ namespace Store.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("CheckoutFingerprint")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<Guid>("CheckoutRequestId")
                         .HasColumnType("uniqueidentifier");
 

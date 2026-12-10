@@ -4,6 +4,7 @@ public sealed class Order
 {
     public int Id { get; set; }
     public Guid CheckoutRequestId { get; set; }
+    public string? CheckoutFingerprint { get; set; }
     public Guid TrackingToken { get; set; } = Guid.NewGuid();
     public required string CustomerName { get; set; }
     public required string CustomerEmail { get; set; }
