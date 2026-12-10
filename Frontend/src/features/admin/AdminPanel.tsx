@@ -5,9 +5,9 @@ import './admin.css'
 type Category = { id: number; name: string }
 type ProductInput = {
   name: string; description: string | null; price: number
-  stockQuantity: number; categoryId: number; isActive: boolean
+  categoryId: number; isActive: boolean
 }
-type Product = ProductInput & { id: number; sku: string; images: { id: number; url: string; altText: string | null }[] }
+type Product = ProductInput & { id: number; sku: string; stockQuantity: number; images: { id: number; url: string; altText: string | null }[] }
 type ShipmentCompany = { id: number; name: string; price: number }
 type Order = {
   id: number; customerName: string; shippingAddress: string; status: string
@@ -54,6 +54,7 @@ export default function AdminPanel() {
       request<ShipmentCompany[]>('/shipment-companies'),
     ])
     setData({ categories, products, orders, dashboard, companies })
+    return products
   }
 
   useEffect(() => {
@@ -87,15 +88,16 @@ export default function AdminPanel() {
     const product: ProductInput = {
       name: String(form.get('name')),
       description: String(form.get('description')), price: Number(form.get('price')),
-      stockQuantity: Number(form.get('stockQuantity')), categoryId: Number(form.get('categoryId')),
+      categoryId: Number(form.get('categoryId')),
       isActive: form.has('isActive'),
     }
     void perform(async () => {
       const saved = await request<{ id: number; sku: string }>(editing ? '/products/' + editing.id : '/products', {
-        method: editing ? 'PUT' : 'POST', body: JSON.stringify(product),
+        method: editing ? 'PUT' : 'POST',
+        body: JSON.stringify(editing ? product : { ...product, stockQuantity: Number(form.get('stockQuantity')) }),
       })
-      await refresh()
-      setEditing({ ...product, id: saved.id, sku: saved.sku, images: editing?.images ?? [] })
+      const products = await refresh()
+      setEditing(products.find(item => item.id === saved.id) ?? null)
     })
   }
 
@@ -115,7 +117,28 @@ export default function AdminPanel() {
     })
   }
 
-  const images = data?.products.find(product => product.id === editing?.id)?.images ?? []
+  const selectedProduct = data?.products.find(product => product.id === editing?.id)
+  const images = selectedProduct?.images ?? []
+
+  function saveStock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedProduct) return
+    const form = event.currentTarget
+    const stockQuantity = Number(new FormData(form).get('stockQuantity'))
+    void perform(async () => {
+      try {
+        await request('/products/' + selectedProduct.id + '/stock', {
+          method: 'PUT',
+          body: JSON.stringify({ stockQuantity, expectedStockQuantity: selectedProduct.stockQuantity }),
+        })
+      } catch (problem) {
+        await refresh().catch(() => undefined)
+        form.reset()
+        throw problem
+      }
+      await refresh()
+    })
+  }
 
   return (
     <main className="admin">
@@ -164,11 +187,20 @@ export default function AdminPanel() {
               </select></label>
               <div className="admin-pair">
                 <label>Price (OMR)<input name="price" type="number" min="0" step="0.001" required defaultValue={editing?.price} /></label>
-                <label>Stock<input name="stockQuantity" type="number" min="0" step="1" required defaultValue={editing?.stockQuantity ?? 0} /></label>
+                {!editing && <label>Stock<input name="stockQuantity" type="number" min="0" step="1" required defaultValue={0} /></label>}
               </div>
               <label className="admin-check"><input name="isActive" type="checkbox" defaultChecked={editing?.isActive ?? true} />Visible in catalog</label>
               <button disabled={busy || !data.categories.length}>Save product</button>
             </form>
+            {selectedProduct && <>
+              <h3>Inventory</h3>
+              <form key={selectedProduct.id + ':' + selectedProduct.stockQuantity} onSubmit={saveStock}>
+                <label>Stock quantity
+                  <input name="stockQuantity" type="number" min="0" step="1" required defaultValue={selectedProduct.stockQuantity} />
+                </label>
+                <button disabled={busy}>Save stock</button>
+              </form>
+            </>}
             {editing && <>
               <h3>Product photos</h3>
               <div className="admin-photos">{images.map((image, index) =>
