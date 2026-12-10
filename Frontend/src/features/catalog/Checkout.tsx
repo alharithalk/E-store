@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { saveTrackingToken, trackingUrl } from '../orders/trackingLinks'
 
 export type Cart = Record<number, number>
 export type CartProduct = { id: number; name: string; price: number; inStock: boolean }
-type Receipt = { orderNumber: number; subtotal: number; shippingFee: number; total: number; currencyCode: string }
+type Receipt = { orderNumber: number; subtotal: number; shippingFee: number; total: number; currencyCode: string; trackingToken: string }
 
 const cartKey = 'store.cart'
 const requestKey = 'store.checkout-request'
@@ -69,6 +70,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
       }
       const order: Receipt = await response.json()
       localStorage.removeItem(requestKey)
+      saveTrackingToken(order.trackingToken)
       setReceipt(order)
       form.reset()
       onPlaced()
@@ -89,6 +91,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
         <div className="storefront-receipt" role="status">
           <h3>Order #{receipt.orderNumber} placed</h3>
           <p>{money.format(receipt.total)} due on delivery.</p>
+          <p><a href={trackingUrl(receipt.trackingToken)}>Open your private tracking link</a></p>
         </div>
       )}
       {!lines.length && !receipt && <p>Your cart is empty.</p>}
