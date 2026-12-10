@@ -10,6 +10,7 @@ public sealed class StoreDbContext(DbContextOptions<StoreDbContext> options) : D
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<ShipmentCompany> ShipmentCompanies => Set<ShipmentCompany>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -35,7 +36,19 @@ public sealed class StoreDbContext(DbContextOptions<StoreDbContext> options) : D
         image.HasIndex(i => new { i.ProductId, i.SortOrder }).IsUnique();
         image.HasOne<Product>().WithMany().HasForeignKey(i => i.ProductId);
 
+        var company = modelBuilder.Entity<ShipmentCompany>();
+        company.Property(c => c.Name).HasMaxLength(100);
+        company.Property(c => c.Price).HasPrecision(18, 3);
+        company.HasIndex(c => c.Name).IsUnique();
+        company.HasData(
+            new ShipmentCompany { Id = 1, Name = "Standard Delivery", Price = 1m },
+            new ShipmentCompany { Id = 2, Name = "Express Delivery", Price = 2.5m });
+
         var order = modelBuilder.Entity<Order>();
+        order.Property(o => o.Governorate).HasMaxLength(80);
+        order.Property(o => o.Wilaya).HasMaxLength(80);
+        order.HasOne<ShipmentCompany>().WithMany().HasForeignKey(o => o.ShipmentCompanyId)
+            .OnDelete(DeleteBehavior.Restrict);
         order.HasIndex(o => o.CheckoutRequestId).IsUnique();
         order.Property(o => o.TrackingToken).HasDefaultValueSql("NEWID()");
         order.HasIndex(o => o.TrackingToken).IsUnique();

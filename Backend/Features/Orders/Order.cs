@@ -10,6 +10,9 @@ public sealed class Order
     public required string CustomerPhone { get; set; }
     public required string ShippingAddress { get; set; }
     public string Status { get; set; } = "Placed";
+    public string? Governorate { get; set; }
+    public string? Wilaya { get; set; }
+    public int? ShipmentCompanyId { get; set; }
     public string? Carrier { get; set; }
     public string? TrackingNumber { get; set; }
     public required string CurrencyCode { get; set; }

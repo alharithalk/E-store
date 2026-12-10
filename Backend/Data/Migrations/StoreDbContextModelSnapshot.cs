@@ -170,6 +170,13 @@ namespace Store.Api.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<string>("Governorate")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int?>("ShipmentCompanyId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ShippingAddress")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -201,10 +208,16 @@ namespace Store.Api.Data.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasDefaultValueSql("NEWID()");
 
+                    b.Property<string>("Wilaya")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CheckoutRequestId")
                         .IsUnique();
+
+                    b.HasIndex("ShipmentCompanyId");
 
                     b.HasIndex("TrackingToken")
                         .IsUnique();
@@ -252,6 +265,45 @@ namespace Store.Api.Data.Migrations
                     b.ToTable("OrderItems");
                 });
 
+            modelBuilder.Entity("Store.Api.Features.Orders.ShipmentCompany", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ShipmentCompanies");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Standard Delivery",
+                            Price = 1m
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Express Delivery",
+                            Price = 2.5m
+                        });
+                });
+
             modelBuilder.Entity("Store.Api.Features.Catalog.Product", b =>
                 {
                     b.HasOne("Store.Api.Features.Catalog.Category", null)
@@ -268,6 +320,14 @@ namespace Store.Api.Data.Migrations
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Store.Api.Features.Orders.Order", b =>
+                {
+                    b.HasOne("Store.Api.Features.Orders.ShipmentCompany", null)
+                        .WithMany()
+                        .HasForeignKey("ShipmentCompanyId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Store.Api.Features.Orders.OrderItem", b =>
