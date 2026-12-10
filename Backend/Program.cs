@@ -32,6 +32,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapProductCatalog();
 app.MapStoreAdmin();
 app.MapCheckout();
+app.MapDeliveryOptions();
 app.MapOrderTracking();
 
 app.Run();

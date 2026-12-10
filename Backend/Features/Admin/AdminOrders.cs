@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Store.Api.Data;
+using Store.Api.Features.Orders;
 
 namespace Store.Api.Features.Admin;
 
@@ -7,11 +8,13 @@ internal static class AdminOrders
 {
     internal static void Map(RouteGroupBuilder admin)
     {
+        admin.MapShipmentCompanies();
         admin.MapGet("/orders", (StoreDbContext db, CancellationToken ct) =>
             db.Orders.OrderByDescending(order => order.CreatedAtUtc).ThenByDescending(order => order.Id)
                 .Select(order => new
                 {
-                    order.Id, order.CustomerName, order.ShippingAddress, order.Status, order.Carrier,
+                    order.Id, order.CustomerName, order.ShippingAddress, order.Governorate, order.Wilaya,
+                    order.Status, order.Carrier, order.ShipmentCompanyId,
                     order.TrackingNumber, order.Total, order.CurrencyCode, order.CreatedAtUtc
                 }).ToListAsync(ct));
         admin.MapPut("/orders/{id:int}/shipment", UpdateShipment);
@@ -20,14 +23,12 @@ internal static class AdminOrders
 
     private static async Task<IResult> UpdateShipment(int id, Shipment input, StoreDbContext db, CancellationToken ct)
     {
-        var carrier = input.Carrier?.Trim();
-        var tracking = input.TrackingNumber?.Trim();
-        if (input.Status is not ("Shipped" or "Delivered") ||
-            string.IsNullOrEmpty(carrier) || carrier.Length > 100 ||
-            string.IsNullOrEmpty(tracking) || tracking.Length > 100)
+        if (input.Status is not ("Shipped" or "Delivered") || input.ShipmentCompanyId <= 0)
         {
-            return Results.Problem("Enter a carrier and tracking number and choose a shipment status.", statusCode: 400);
+            return Results.Problem("Choose a shipment company and status.", statusCode: 400);
         }
+        var company = await db.ShipmentCompanies.FindAsync([input.ShipmentCompanyId], ct);
+        if (company is null) return Results.Problem("Choose an available shipment company.", statusCode: 400);
         var order = await db.Orders.FindAsync([id], ct);
         if (order is null) return Results.NotFound();
         if (order.Status == "Placed" && input.Status == "Delivered" ||
@@ -38,8 +39,9 @@ internal static class AdminOrders
         var priorStatus = order.Status;
         var updated = await db.Orders.Where(row => row.Id == id && row.Status == priorStatus)
             .ExecuteUpdateAsync(setters => setters
-                .SetProperty(row => row.Carrier, carrier)
-                .SetProperty(row => row.TrackingNumber, tracking)
+                .SetProperty(row => row.Carrier, company.Name)
+                .SetProperty(row => row.ShipmentCompanyId, company.Id)
+                .SetProperty(row => row.TrackingNumber, order.TrackingNumber ?? DeliveryOptions.TrackingNumber(id))
                 .SetProperty(row => row.Status, input.Status), ct);
         if (updated == 0) return Results.Conflict();
         return Results.NoContent();
@@ -66,5 +68,5 @@ internal static class AdminOrders
         return Results.Ok(new { Days = days, Statuses = statuses, Currency = "OMR" });
     }
 
-    private sealed record Shipment(string? Status, string? Carrier, string? TrackingNumber);
+    private sealed record Shipment(string? Status, int ShipmentCompanyId);
 }
