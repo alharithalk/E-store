@@ -1,4 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Store.Api.Data;
@@ -28,8 +31,11 @@ internal static class CheckoutEndpoints
             return Results.Problem("Check your contact details and cart quantities.", statusCode: 400);
         }
 
+        var sortedLines = lines.OrderBy(line => line.ProductId).ToArray();
+        var fingerprint = CreateFingerprint(request, sortedLines);
         var existing = await FindOrder(db, request.RequestId, ct);
-        if (existing is not null) return ExistingReceipt(existing, name, email, phone, address, request.Governorate, request.Wilaya);
+        if (existing is not null)
+            return await ExistingReceipt(existing, request, sortedLines, fingerprint, db, ct);
 
         if (!OmanDeliveryAreas.Contains(request.Governorate, request.Wilaya) ||
             request.ShipmentCompanyId <= 0 || request.ExpectedShippingFee is null)
@@ -48,6 +54,7 @@ internal static class CheckoutEndpoints
             var order = new Order
             {
                 CheckoutRequestId = request.RequestId,
+                CheckoutFingerprint = fingerprint,
                 CustomerName = name,
                 CustomerEmail = email,
                 CustomerPhone = phone,
@@ -65,7 +72,7 @@ internal static class CheckoutEndpoints
 
             order.TrackingNumber = DeliveryOptions.TrackingNumber(order.Id);
 
-            foreach (var line in lines.OrderBy(line => line.ProductId))
+            foreach (var line in sortedLines)
             {
                 var available = db.Products.Where(product => product.Id == line.ProductId &&
                     product.IsActive && product.StockQuantity >= line.Quantity && product.Price == line.UnitPrice);
@@ -98,24 +105,59 @@ internal static class CheckoutEndpoints
         {
             existing = await FindOrder(db, request.RequestId, ct);
             if (existing is null) throw;
-            return ExistingReceipt(existing, name, email, phone, address, request.Governorate, request.Wilaya);
+            return await ExistingReceipt(existing, request, sortedLines, fingerprint, db, ct);
         }
     }
 
     private static Task<Order?> FindOrder(StoreDbContext db, Guid requestId, CancellationToken ct) =>
         db.Orders.AsNoTracking().SingleOrDefaultAsync(order => order.CheckoutRequestId == requestId, ct);
 
-    private static IResult ExistingReceipt(Order order, string name, string email, string phone, string address,
-        string? governorate, string? wilaya)
+    private static async Task<IResult> ExistingReceipt(Order order, Checkout request, Item[] lines,
+        string fingerprint, StoreDbContext db, CancellationToken ct)
     {
-        if (order.CustomerName != name ||
-            !string.Equals(order.CustomerEmail, email, StringComparison.OrdinalIgnoreCase) ||
-            order.CustomerPhone != phone || order.ShippingAddress != address ||
-            (order.Governorate is not null && (order.Governorate != governorate || order.Wilaya != wilaya)))
+        if (order.CustomerName != request.Name?.Trim() ||
+            !string.Equals(order.CustomerEmail, request.Email?.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            order.CustomerPhone != request.Phone?.Trim() || order.ShippingAddress != request.Address?.Trim() ||
+            (order.Governorate is not null && (order.Governorate != request.Governorate || order.Wilaya != request.Wilaya)))
         {
-            return Results.Conflict();
+            return ChangedRetry();
         }
-        return Receipt(order);
+
+        if (order.CheckoutFingerprint is string savedFingerprint)
+        {
+            return savedFingerprint == fingerprint ? Receipt(order) : ChangedRetry();
+        }
+        if (order.ShipmentCompanyId.GetValueOrDefault() != request.ShipmentCompanyId ||
+            (request.ExpectedShippingFee ?? order.ShippingFee) != order.ShippingFee)
+        {
+            return ChangedRetry();
+        }
+
+        // Orders placed before fingerprints used the saved line items as their checkout record.
+        var savedLines = await db.OrderItems.AsNoTracking().Where(item => item.OrderId == order.Id)
+            .OrderBy(item => item.ProductId)
+            .Select(item => new Item(item.ProductId, item.Quantity, item.UnitPrice)).ToListAsync(ct);
+        return savedLines.SequenceEqual(lines) ? Receipt(order) : ChangedRetry();
+    }
+
+    private static IResult ChangedRetry() => Results.Problem(
+        "This checkout attempt belongs to a different order. Check your earlier confirmation before placing another order.",
+        statusCode: 409, type: "/problems/checkout-request-changed");
+
+    private static string CreateFingerprint(Checkout request, Item[] lines)
+    {
+        // Normalize decimal formatting so an equivalent retry can use a different JSON scale.
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            request.ShipmentCompanyId,
+            Fee = request.ExpectedShippingFee?.ToString("G29", CultureInfo.InvariantCulture),
+            Lines = lines.Select(line => new
+            {
+                line.ProductId, line.Quantity,
+                Price = line.UnitPrice.ToString("G29", CultureInfo.InvariantCulture)
+            })
+        });
+        return Convert.ToHexString(SHA256.HashData(payload));
     }
 
     private static IResult Receipt(Order order) => Results.Ok(new
