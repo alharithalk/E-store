@@ -29,7 +29,7 @@ internal static class CheckoutEndpoints
         }
 
         var existing = await FindOrder(db, request.RequestId, ct);
-        if (existing is not null) return Receipt(existing);
+        if (existing is not null) return ExistingReceipt(existing, name, email, phone, address);
 
         try
         {
@@ -81,16 +81,28 @@ internal static class CheckoutEndpoints
         {
             existing = await FindOrder(db, request.RequestId, ct);
             if (existing is null) throw;
-            return Receipt(existing);
+            return ExistingReceipt(existing, name, email, phone, address);
         }
     }
 
     private static Task<Order?> FindOrder(StoreDbContext db, Guid requestId, CancellationToken ct) =>
         db.Orders.AsNoTracking().SingleOrDefaultAsync(order => order.CheckoutRequestId == requestId, ct);
 
+    private static IResult ExistingReceipt(Order order, string name, string email, string phone, string address)
+    {
+        if (order.CustomerName != name ||
+            !string.Equals(order.CustomerEmail, email, StringComparison.OrdinalIgnoreCase) ||
+            order.CustomerPhone != phone || order.ShippingAddress != address)
+        {
+            return Results.Conflict();
+        }
+        return Receipt(order);
+    }
+
     private static IResult Receipt(Order order) => Results.Ok(new
     {
-        OrderNumber = order.Id, order.Status, order.CurrencyCode, order.Subtotal, order.ShippingFee, order.Total
+        OrderNumber = order.Id, order.Status, order.CurrencyCode, order.Subtotal, order.ShippingFee, order.Total,
+        order.TrackingToken
     });
 
     private sealed record Checkout(Guid RequestId, string? Name, string? Email, string? Phone, string? Address, Item[]? Items);
