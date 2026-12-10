@@ -1,10 +1,14 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { saveTrackingToken, trackingUrl } from '../orders/trackingLinks'
 
 export type Cart = Record<number, number>
 export type CartProduct = { id: number; name: string; price: number; inStock: boolean }
-type Receipt = { orderNumber: number; subtotal: number; shippingFee: number; total: number; currencyCode: string; trackingToken: string }
+type Receipt = { orderNumber: number; subtotal: number; shippingFee: number; total: number; currencyCode: string; trackingToken: string; carrier: string; trackingNumber: string }
+type DeliveryOptions = {
+  companies: { id: number; name: string; price: number }[]
+  governorates: { name: string; wilayas: string[] }[]
+}
 
 const cartKey = 'store.cart'
 const requestKey = 'store.checkout-request'
@@ -36,16 +40,42 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
   const [receipt, setReceipt] = useState<Receipt>()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [delivery, setDelivery] = useState<DeliveryOptions>()
+  const [deliveryError, setDeliveryError] = useState(false)
+  const [deliveryAttempt, setDeliveryAttempt] = useState(0)
+  const [governorate, setGovernorate] = useState('')
+  const [wilaya, setWilaya] = useState('')
+  const [companyId, setCompanyId] = useState('')
   const submitting = useRef(false)
   const lines = Object.entries(cart).map(([id, quantity]) => ({
     id: Number(id), quantity, product: products.find(product => product.id === Number(id)),
   }))
   const subtotal = lines.reduce((sum, line) => sum + (line.product?.price ?? 0) * line.quantity, 0)
   const unavailable = lines.some(line => !line.product?.inStock)
+  const hasItems = lines.length > 0
+  const company = delivery?.companies.find(option => String(option.id) === companyId)
+  const wilayas = delivery?.governorates.find(area => area.name === governorate)?.wilayas ?? []
+
+  useEffect(() => {
+    if (!hasItems) return
+    const controller = new AbortController()
+    async function loadDeliveryOptions() {
+      try {
+        const response = await fetch('/api/delivery-options', { signal: controller.signal })
+        if (!response.ok) throw new Error()
+        const options: DeliveryOptions = await response.json()
+        if (!controller.signal.aborted) setDelivery(options)
+      } catch {
+        if (!controller.signal.aborted) setDeliveryError(true)
+      }
+    }
+    void loadDeliveryOptions()
+    return () => controller.abort()
+  }, [hasItems, deliveryAttempt])
 
   async function placeOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting.current || unavailable || !lines.length) return
+    if (submitting.current || unavailable || !lines.length || !company || !governorate || !wilaya) return
     const form = event.currentTarget
     const details = Object.fromEntries(new FormData(form))
     submitting.current = true
@@ -59,12 +89,17 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...details, requestId,
+          ...details, requestId, governorate, wilaya,
+          shipmentCompanyId: company.id, expectedShippingFee: company.price,
           items: lines.map(line => ({ productId: line.id, quantity: line.quantity, unitPrice: line.product?.price })),
         }),
       })
       if (!response.ok) {
-        if (response.status === 409) onRefresh()
+        if (response.status === 409) {
+          onRefresh()
+          setDeliveryError(false)
+          setDeliveryAttempt(current => current + 1)
+        }
         const problem = await response.json().catch(() => null)
         throw new Error(problem?.detail ?? 'Could not place your order. Try again.')
       }
@@ -73,6 +108,9 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
       saveTrackingToken(order.trackingToken)
       setReceipt(order)
       form.reset()
+      setGovernorate('')
+      setWilaya('')
+      setCompanyId('')
       onPlaced()
       document.getElementById('cart')?.focus()
     } catch (problem) {
@@ -91,6 +129,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
         <div className="storefront-receipt" role="status">
           <h3>Order #{receipt.orderNumber} placed</h3>
           <p>{money.format(receipt.total)} due on delivery.</p>
+          {receipt.carrier && <p>{receipt.carrier} · {receipt.trackingNumber}</p>}
           <p><a href={trackingUrl(receipt.trackingToken)}>Open your private tracking link</a></p>
         </div>
       )}
@@ -118,8 +157,8 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
             </ul>
             <dl className="storefront-totals">
               <div><dt>Subtotal</dt><dd>{money.format(subtotal)}</dd></div>
-              <div><dt>Delivery</dt><dd>{money.format(1)}</dd></div>
-              <div><dt>Total</dt><dd>{money.format(subtotal + 1)}</dd></div>
+              <div><dt>Delivery</dt><dd>{company ? money.format(company.price) : 'Select a company'}</dd></div>
+              <div><dt>Total</dt><dd>{company ? money.format(subtotal + company.price) : '—'}</dd></div>
             </dl>
           </div>
           <form className="storefront-form" onSubmit={placeOrder}>
@@ -128,12 +167,48 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
               <label>Full name<input name="name" autoComplete="name" maxLength={150} required /></label>
               <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
               <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength={32} required /></label>
-              <label>Delivery address<textarea name="address" autoComplete="street-address" maxLength={500} required /></label>
+              <div className="storefront-address-selects">
+                <label>Governorate
+                  <select value={governorate} required onChange={event => {
+                    setGovernorate(event.target.value)
+                    setWilaya('')
+                  }}>
+                    <option value="">Select governorate</option>
+                    {delivery?.governorates.map(area => <option key={area.name}>{area.name}</option>)}
+                  </select>
+                </label>
+                <label>Wilaya
+                  <select value={wilaya} disabled={!governorate} required onChange={event => setWilaya(event.target.value)}>
+                    <option value="">Select wilaya</option>
+                    {wilayas.map(name => <option key={name}>{name}</option>)}
+                  </select>
+                </label>
+              </div>
+              <label>Delivery address and directions
+                <textarea name="address" autoComplete="street-address" maxLength={500} required
+                  placeholder="Street, building number, and any delivery instructions" />
+              </label>
+              <label>Shipment company
+                <select value={companyId} required onChange={event => setCompanyId(event.target.value)}>
+                  <option value="">Select a company</option>
+                  {delivery?.companies.map(option => (
+                    <option key={option.id} value={option.id}>{option.name} · {money.format(option.price)}</option>
+                  ))}
+                </select>
+              </label>
             </fieldset>
+            {deliveryError && <div role="alert">
+              <p>Delivery options couldn’t load.</p>
+              <button type="button" onClick={() => {
+                setDeliveryError(false)
+                setDeliveryAttempt(current => current + 1)
+              }}>Try again</button>
+            </div>}
+            {!delivery && !deliveryError && <p role="status">Loading delivery options…</p>}
             <p>Payment on delivery</p>
             {unavailable && <p>Remove unavailable products to continue.</p>}
             {error && <p role="alert">{error}</p>}
-            <button type="submit" disabled={pending || unavailable}>{pending ? 'Placing order…' : 'Place order'}</button>
+            <button type="submit" disabled={pending || unavailable || !company || !governorate || !wilaya || deliveryError}>{pending ? 'Placing order…' : 'Place order'}</button>
           </form>
         </div>
       )}

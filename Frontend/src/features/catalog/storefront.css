@@ -103,3 +103,6 @@
 .storefront-product-link:hover { text-decoration: underline; }
 .storefront-photo-link { display: block; }
 @media (max-width: 46rem) { .product-detail { grid-template-columns: minmax(0, 1fr); } }
+
+.storefront-address-selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+@media (max-width: 28rem) { .storefront-address-selects { grid-template-columns: 1fr; } }
