@@ -59,6 +59,7 @@ export default function Storefront() {
         <a className="storefront-brand" href="/">E-store</a>
         <nav className="storefront-nav" aria-label="Store navigation">
           <a className="storefront-cart-link" href="#cart">Cart <span>{cartCount}</span></a>
+          <a href="/track-order">Track order</a>
           <a href="/admin">Store admin</a>
         </nav>
       </header>

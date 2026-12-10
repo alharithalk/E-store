@@ -1,0 +1,14 @@
+.track-order { max-width: 48rem; }
+.track-order h1 { margin: .4rem 0 1rem; font: 500 clamp(2.2rem, 6vw, 3.75rem)/1.05 Georgia, serif; letter-spacing: -.045em; }
+.track-order-card { padding: clamp(1rem, 3vw, 1.7rem); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.track-order-form { display: grid; gap: .85rem; }
+.track-order-form p { margin: 0; color: var(--muted); }
+.track-order-form label { display: grid; gap: .3rem; font-weight: 650; }
+.track-order-form button { justify-self: start; }
+.track-order-list { display: grid; gap: .75rem; list-style: none; padding: 0; margin: 1rem 0; }
+.track-order-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.track-order-heading h2 { margin: 0; }
+.track-order-card time { color: var(--muted); }
+.track-order-card dl { display: grid; gap: .5rem; margin: .9rem 0 0; border-top: 1px solid var(--line); padding-top: .75rem; }
+.track-order-card dl div { display: flex; justify-content: space-between; gap: .75rem; }
+.track-order-card dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
