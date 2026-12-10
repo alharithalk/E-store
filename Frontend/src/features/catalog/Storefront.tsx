@@ -1,16 +1,8 @@
 import { useEffect, useState } from 'react'
 import Checkout, { loadCart, saveCart } from './Checkout'
+import ProductDetails, { formatProductPrice } from './ProductDetails'
+import type { Product } from './ProductDetails'
 import './storefront.css'
-
-type Product = {
-  id: number
-  name: string
-  price: number
-  currency: string
-  inStock: boolean
-  category: { id: number; name: string }
-  images: { url: string; altText: string | null }[]
-}
 
 type CatalogState =
   | { status: 'loading' }
@@ -23,6 +15,7 @@ export default function Storefront() {
   const [categoryId, setCategoryId] = useState('')
   const [cart, setCart] = useState(loadCart)
   const [checkoutPending, setCheckoutPending] = useState(false)
+  const productId = /^\/products\/([1-9]\d*)\/?$/.exec(window.location.pathname)?.[1]
   const cartCount = Object.values(cart).reduce((count, quantity) => count + quantity, 0)
 
   function changeQuantity(id: number, quantity: number) {
@@ -70,42 +63,48 @@ export default function Storefront() {
         </nav>
       </header>
       <main className="storefront-main">
-        <div className="storefront-intro">
-          <div className="storefront-intro-copy">
-            <h1>Shop the catalog</h1>
-            <p>Browse products, see what’s in stock, and check prices in OMR.</p>
-            <a className="storefront-action" href="#products">Browse products</a>
+        {productId ? (
+          <ProductDetails id={productId} refresh={attempt} cartQuantity={cart[Number(productId)] ?? 0}
+            disabled={checkoutPending || (!cart[Number(productId)] && Object.keys(cart).length >= 50)}
+            onAdd={(id, quantity) => changeQuantity(id, (cart[id] ?? 0) + quantity)} />
+        ) : <>
+          <div className="storefront-intro">
+            <div className="storefront-intro-copy">
+              <h1>Shop the catalog</h1>
+              <p>Browse products, see what’s in stock, and check prices in OMR.</p>
+              <a className="storefront-action" href="#products">Browse products</a>
+            </div>
+            <img className="storefront-hero-image" src="/store-hero.jpg" alt="" fetchPriority="high" />
           </div>
-          <img className="storefront-hero-image" src="/store-hero.jpg" alt="" fetchPriority="high" />
-        </div>
-        <div className="storefront-catalog-header" id="products">
-          <h2 className="storefront-section-title">Products</h2>
-          {categories.length > 1 && (
-            <label className="storefront-category-filter">
-              Category
-              <select value={currentCategory?.id ?? ''} onChange={event => setCategoryId(event.target.value)}>
-                <option value="">All categories</option>
-                {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
-              </select>
-            </label>
+          <div className="storefront-catalog-header" id="products">
+            <h2 className="storefront-section-title">Products</h2>
+            {categories.length > 1 && (
+              <label className="storefront-category-filter">
+                Category
+                <select value={currentCategory?.id ?? ''} onChange={event => setCategoryId(event.target.value)}>
+                  <option value="">All categories</option>
+                  {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+          {catalog.status === 'loading' && <p role="status">Loading products…</p>}
+          {catalog.status === 'error' && (
+            <div className="storefront-notice" role="alert">
+              <p>Products couldn’t load.</p>
+              <button type="button" onClick={() => {
+                setCatalog({ status: 'loading' })
+                setAttempt(value => value + 1)
+              }}>Try again</button>
+            </div>
           )}
-        </div>
-        {catalog.status === 'loading' && <p role="status">Loading products…</p>}
-        {catalog.status === 'error' && (
-          <div className="storefront-notice" role="alert">
-            <p>Products couldn’t load.</p>
-            <button type="button" onClick={() => {
-              setCatalog({ status: 'loading' })
-              setAttempt(value => value + 1)
-            }}>Try again</button>
-          </div>
-        )}
-        {catalog.status === 'ready' && (catalog.products.length === 0
-          ? <p className="storefront-notice">No products are available right now.</p>
-          : <ul className="storefront-grid" aria-label="Products">
-              {visibleProducts.map(product => <ProductCard key={product.id} product={product}
-                disabled={checkoutPending} quantity={cart[product.id] ?? 0} onAdd={() => changeQuantity(product.id, (cart[product.id] ?? 0) + 1)} />)}
-            </ul>)}
+          {catalog.status === 'ready' && (catalog.products.length === 0
+            ? <p className="storefront-notice">No products are available right now.</p>
+            : <ul className="storefront-grid" aria-label="Products">
+                {visibleProducts.map(product => <ProductCard key={product.id} product={product}
+                  disabled={checkoutPending} quantity={cart[product.id] ?? 0} onAdd={() => changeQuantity(product.id, (cart[product.id] ?? 0) + 1)} />)}
+              </ul>)}
+        </>}
         {catalog.status === 'ready' && (
           <Checkout cart={cart} products={catalog.products} onQuantity={changeQuantity}
             onPlaced={() => { setCart({}); setAttempt(value => value + 1) }}
@@ -119,21 +118,22 @@ export default function Storefront() {
 function ProductCard({ product, quantity, onAdd, disabled }: { product: Product; quantity: number; disabled: boolean; onAdd: () => void }) {
   const image = product.images[0]
   const [failedImage, setFailedImage] = useState<string>()
-  const price = new Intl.NumberFormat('en-OM', {
-    style: 'currency', currency: product.currency, currencyDisplay: 'code',
-  }).format(product.price)
+  const price = formatProductPrice(product)
+  const productUrl = '/products/' + product.id
 
   return (
     <li className="storefront-card">
+      <a className="storefront-photo-link" href={productUrl} tabIndex={-1} aria-hidden="true">
       <div className="storefront-photo">
         {image && failedImage !== image.url
           ? <img src={image.url} alt={image.altText?.trim() || product.name}
               onError={() => setFailedImage(image.url)} />
           : <span>Photo unavailable</span>}
       </div>
+      </a>
       <div className="storefront-product">
         <p className="storefront-category">{product.category.name}</p>
-        <h3>{product.name}</h3>
+        <h3><a className="storefront-product-link" href={productUrl}>{product.name}</a></h3>
         <div className="storefront-product-footer">
           <p className="storefront-price">{price}</p>
           <span className="storefront-stock" data-available={product.inStock}>
