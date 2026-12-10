@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import Checkout, { loadCart, saveCart } from './Checkout'
+import Checkout, { loadCart, saveCart, stockLimit } from './Checkout'
 import ProductDetails, { formatProductPrice } from './ProductDetails'
 import type { Product } from './ProductDetails'
 import './storefront.css'
@@ -17,13 +17,24 @@ export default function Storefront() {
   const [checkoutPending, setCheckoutPending] = useState(false)
   const productId = /^\/products\/([1-9]\d*)\/?$/.exec(window.location.pathname)?.[1]
   const cartCount = Object.values(cart).reduce((count, quantity) => count + quantity, 0)
+  const products = catalog.status === 'ready' ? catalog.products : []
 
   function changeQuantity(id: number, quantity: number) {
+    const available = products.find(product => product.id === id)?.stockQuantity ?? 0
     setCart(current => {
+      if (quantity > (current[id] ?? 0) && quantity > stockLimit(available)) return current
       const updated = { ...current }
       if (quantity <= 0) delete updated[id]
-      else if (Object.keys(updated).length < 50 || updated[id]) updated[id] = Math.min(quantity, 99)
+      else updated[id] = quantity
       return updated
+    })
+  }
+
+  function addToCart(id: number, quantity: number, available: number) {
+    setCart(current => {
+      const total = (current[id] ?? 0) + quantity
+      if (total > stockLimit(available) || (!current[id] && Object.keys(current).length >= 50)) return current
+      return { ...current, [id]: total }
     })
   }
 
@@ -47,7 +58,6 @@ export default function Storefront() {
     return () => controller.abort()
   }, [attempt])
 
-  const products = catalog.status === 'ready' ? catalog.products : []
   const categories = Array.from(new Map(products.map(product => [product.category.id, product.category])).values())
     .sort((a, b) => a.name.localeCompare(b.name))
   const currentCategory = categories.find(category => String(category.id) === categoryId)
@@ -67,7 +77,7 @@ export default function Storefront() {
         {productId ? (
           <ProductDetails id={productId} refresh={attempt} cartQuantity={cart[Number(productId)] ?? 0}
             disabled={checkoutPending || (!cart[Number(productId)] && Object.keys(cart).length >= 50)}
-            onAdd={(id, quantity) => changeQuantity(id, (cart[id] ?? 0) + quantity)} />
+            onAdd={addToCart} />
         ) : <>
           <div className="storefront-intro">
             <div className="storefront-intro-copy">
@@ -103,7 +113,8 @@ export default function Storefront() {
             ? <p className="storefront-notice">No products are available right now.</p>
             : <ul className="storefront-grid" aria-label="Products">
                 {visibleProducts.map(product => <ProductCard key={product.id} product={product}
-                  disabled={checkoutPending} quantity={cart[product.id] ?? 0} onAdd={() => changeQuantity(product.id, (cart[product.id] ?? 0) + 1)} />)}
+                  disabled={checkoutPending || (!cart[product.id] && Object.keys(cart).length >= 50)}
+                  quantity={cart[product.id] ?? 0} onAdd={() => addToCart(product.id, 1, product.stockQuantity)} />)}
               </ul>)}
         </>}
         {catalog.status === 'ready' && (
@@ -138,10 +149,10 @@ function ProductCard({ product, quantity, onAdd, disabled }: { product: Product;
         <div className="storefront-product-footer">
           <p className="storefront-price">{price}</p>
           <span className="storefront-stock" data-available={product.inStock}>
-            {product.inStock ? 'In stock' : 'Out of stock'}
+            {product.inStock ? product.stockQuantity + ' in stock' : 'Out of stock'}
           </span>
         </div>
-        <button type="button" disabled={disabled || !product.inStock || quantity >= 99} onClick={onAdd}>
+        <button type="button" disabled={disabled || !product.inStock || quantity >= stockLimit(product.stockQuantity)} onClick={onAdd}>
           {quantity ? 'Add another' : 'Add to cart'}
         </button>
       </div>

@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { saveTrackingToken, trackingUrl } from '../orders/trackingLinks'
 
 export type Cart = Record<number, number>
-export type CartProduct = { id: number; name: string; price: number; inStock: boolean }
+export type CartProduct = { id: number; name: string; price: number; inStock: boolean; stockQuantity: number }
 type Receipt = { orderNumber: number; subtotal: number; shippingFee: number; total: number; currencyCode: string; trackingToken: string; carrier: string; trackingNumber: string }
 type DeliveryOptions = {
   companies: { id: number; name: string; price: number }[]
@@ -13,6 +13,10 @@ type DeliveryOptions = {
 const cartKey = 'store.cart'
 const requestKey = 'store.checkout-request'
 const money = new Intl.NumberFormat('en-OM', { style: 'currency', currency: 'OMR', currencyDisplay: 'code' })
+
+export function stockLimit(stockQuantity: number) {
+  return Math.max(0, Math.min(stockQuantity, 99))
+}
 
 export function loadCart(): Cart {
   try {
@@ -52,6 +56,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
   }))
   const subtotal = lines.reduce((sum, line) => sum + (line.product?.price ?? 0) * line.quantity, 0)
   const unavailable = lines.some(line => !line.product?.inStock)
+  const exceedsStock = lines.some(line => line.product?.inStock && line.quantity > stockLimit(line.product.stockQuantity))
   const hasItems = lines.length > 0
   const company = delivery?.companies.find(option => String(option.id) === companyId)
   const wilayas = delivery?.governorates.find(area => area.name === governorate)?.wilayas ?? []
@@ -75,7 +80,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
 
   async function placeOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting.current || unavailable || !lines.length || !company || !governorate || !wilaya) return
+    if (submitting.current || unavailable || exceedsStock || !lines.length || !company || !governorate || !wilaya) return
     const form = event.currentTarget
     const details = Object.fromEntries(new FormData(form))
     submitting.current = true
@@ -147,12 +152,14 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
                 <div>
                   <strong>{product?.name ?? 'Unavailable product'}</strong>
                   <p>{product?.inStock ? money.format(product.price * quantity) : 'Unavailable'}</p>
+                  {product?.inStock && quantity > stockLimit(product.stockQuantity) &&
+                    <p role="status">Only {product.stockQuantity} in stock. Reduce the quantity to continue.</p>}
                 </div>
                 <div className="storefront-quantity">
                   <button type="button" disabled={pending} aria-label={'Decrease quantity for ' + (product?.name ?? id)}
                     onClick={() => onQuantity(id, quantity - 1)}>−</button>
                   <span aria-label="Quantity">{quantity}</span>
-                  <button type="button" disabled={pending || !product?.inStock || quantity >= 99}
+                  <button type="button" disabled={pending || !product?.inStock || quantity >= stockLimit(product.stockQuantity)}
                     aria-label={'Increase quantity for ' + (product?.name ?? id)}
                     onClick={() => onQuantity(id, quantity + 1)}>+</button>
                   <button type="button" disabled={pending} onClick={() => onQuantity(id, 0)}>Remove</button>
@@ -212,7 +219,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
             <p>Payment on delivery</p>
             {unavailable && <p>Remove unavailable products to continue.</p>}
             {error && <p role="alert">{error}</p>}
-            <button type="submit" disabled={pending || unavailable || !company || !governorate || !wilaya || deliveryError}>{pending ? 'Placing order…' : 'Place order'}</button>
+            <button type="submit" disabled={pending || unavailable || exceedsStock || !company || !governorate || !wilaya || deliveryError}>{pending ? 'Placing order…' : 'Place order'}</button>
           </form>
         </div>
       )}

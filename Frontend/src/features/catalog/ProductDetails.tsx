@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { stockLimit } from './Checkout'
 
 export type Product = {
   id: number
@@ -7,11 +8,12 @@ export type Product = {
   price: number
   currency: string
   inStock: boolean
+  stockQuantity: number
   category: { id: number; name: string }
   images: { url: string; altText: string | null }[]
 }
 
-type Details = Product & { description: string | null; stockQuantity: number }
+type Details = Product & { description: string | null }
 type DetailState =
   | { status: 'loading' | 'missing' | 'error' }
   | { status: 'ready'; product: Details }
@@ -27,7 +29,7 @@ export default function ProductDetails({ id, refresh, cartQuantity, disabled, on
   refresh: number
   cartQuantity: number
   disabled: boolean
-  onAdd: (productId: number, quantity: number) => void
+  onAdd: (productId: number, quantity: number, stockQuantity: number) => void
 }) {
   const [state, setState] = useState<DetailState>({ status: 'loading' })
   const [retry, setRetry] = useState(0)
@@ -72,14 +74,14 @@ function ProductView({ product, cartQuantity, disabled, onAdd }: {
   product: Details
   cartQuantity: number
   disabled: boolean
-  onAdd: (productId: number, quantity: number) => void
+  onAdd: (productId: number, quantity: number, stockQuantity: number) => void
 }) {
   const [selected, setSelected] = useState(0)
   const [broken, setBroken] = useState<string[]>([])
   const [quantity, setQuantity] = useState('1')
   const imageIndex = selected < product.images.length ? selected : 0
   const image = product.images[imageIndex]
-  const remaining = Math.max(0, Math.min(product.stockQuantity, 99) - cartQuantity)
+  const remaining = Math.max(0, stockLimit(product.stockQuantity) - cartQuantity)
   const requested = Number(quantity)
   const canAdd = Number.isInteger(requested) && requested >= 1 && requested <= remaining
   const alt = (photo: Product['images'][number]) => photo.altText?.trim() || product.name
@@ -87,7 +89,7 @@ function ProductView({ product, cartQuantity, disabled, onAdd }: {
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (canAdd && !disabled) {
-      onAdd(product.id, requested)
+      onAdd(product.id, requested, product.stockQuantity)
       setQuantity('1')
     }
   }
