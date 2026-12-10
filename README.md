@@ -44,11 +44,11 @@ SQL Server data persists in the `sql-data` volume across restarts. Rebuild the a
 
 Set `STORE_ADMIN_PASSWORD` in `.env` to a unique password of at least 16 characters. Rebuild the containers, run the migration command above, and open http://localhost:5173/admin. The local demo uses one password-based admin account.
 
-Use **Products** to add and edit products, update inventory, and upload or reorder photos. Uploaded files persist in the `product-photos` volume. Use **Shipments** to record a carrier, tracking number, and shipment status manually. The **Dashboard** shows 14 UTC days of orders and order value in OMR.
+Use **Products** to add and edit products, update inventory, and upload or reorder photos. Uploaded files persist in the `product-photos` volume. Use **Shipments** to add shipment companies and their OMR prices, select a carrier, and update shipment status manually. The store assigns sequential shipment references such as `SHP-000001`. The **Dashboard** shows 14 UTC days of orders and order value in OMR.
 
 ## Guest checkout
 
-Open http://localhost:5173, add products to the cart, and enter delivery details to place a local order. Checkout uses payment on delivery and a flat OMR 1.000 delivery fee. The order number appears on confirmation. The order and its shipment status are available in the admin panel.
+Open http://localhost:5173, add products to the cart, and enter delivery details to place a local order. Checkout uses payment on delivery. Select an Oman governorate and wilaya, enter the address and directions, and choose a shipment company. Its configured price is used for the delivery fee. The order number appears on confirmation. The order and its shipment status are available in the admin panel.
 
 ## Demo categories and SKUs
 
