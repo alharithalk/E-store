@@ -53,3 +53,12 @@ Open http://localhost:5173, add products to the cart, and enter delivery details
 ## Demo categories and SKUs
 
 Run `docker compose run --build --rm api --migrate --seed-demo` to load the sample catalog and photos. The catalog includes Clothing (`clo`), Home & Living (`hom`), Kitchen (`kit`), Stationery (`sta`), Tech (`tec`), and Accessories (`acc`). New products get the next SKU for their category, such as `clo-001`. An existing product keeps its assigned SKU if you move it to another category.
+## Gift studio
+
+Open http://localhost:5173/gifts to build a gift box, browse gift suggestions, shop the mug and notebook in the hero photo, or copy a shareable wishlist. A gift message added with a box appears in checkout and in the admin packing details. Wishlist links use the current store address and contain product IDs only.
+
+## Thawani sandbox
+
+Keep the sandbox secret and publishable keys in the Git-ignored `.env` as `THAWANI_SECRET_KEY` and `THAWANI_PUBLISHABLE_KEY`. Set `STORE_PUBLIC_ORIGIN` to the storefront origin that the shopper can open after payment. The default is `http://localhost:5173`. Use an HTTPS storefront origin if Thawani rejects a local return URL. [Thawani developer portal](https://thawani.om/developers)
+
+Run `docker compose run --build --rm api --migrate`, then `docker compose up --build -d api frontend`. Checkout offers sandbox card payment when both keys are configured. Payment on delivery is also available. The API polls Thawani for the final result and only releases an online order for fulfillment after the session ID, order reference, total, and currency match the verified payment.
