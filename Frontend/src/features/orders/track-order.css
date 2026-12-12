@@ -12,3 +12,15 @@
 .track-order-card dl { display: grid; gap: .5rem; margin: .9rem 0 0; border-top: 1px solid var(--line); padding-top: .75rem; }
 .track-order-card dl div { display: flex; justify-content: space-between; gap: .75rem; }
 .track-order-card dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
+.tracking-invoice { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.tracking-invoice summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+.tracking-invoice-table { overflow-x: auto; }
+.tracking-invoice-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.tracking-invoice-table th, .tracking-invoice-table td { padding: .4rem; border-bottom: 1px solid var(--line); }
+.tracking-print-invoice { display: none; }
+@media print {
+  body:has(> .tracking-print-invoice) > :not(.tracking-print-invoice) { display: none !important; }
+  .tracking-print-invoice { display: block; padding: 1rem; color: #111; background: white; }
+  .tracking-print-invoice .tracking-invoice-table { overflow: visible; }
+  .tracking-print-invoice tr, .tracking-print-invoice dl { break-inside: avoid; }
+}

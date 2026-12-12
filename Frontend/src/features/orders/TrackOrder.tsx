@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { isTrackingToken, savedTrackingTokens } from './trackingLinks'
 import './track-order.css'
 
@@ -11,6 +12,19 @@ type Shipment = {
   createdAtUtc: string
   onlinePayment: boolean
   paymentUrl: string | null
+  trackingToken: string
+}
+
+type Invoice = Pick<Shipment, 'orderNumber' | 'status' | 'createdAtUtc' | 'onlinePayment'> & {
+  customerName: string
+  shippingAddress: string
+  wilaya: string | null
+  governorate: string | null
+  subtotal: number
+  shippingFee: number
+  total: number
+  currencyCode: string
+  items: { id: number; productName: string; quantity: number; unitPrice: number }[]
 }
 
 type Result =
@@ -18,13 +32,87 @@ type Result =
   | { kind: 'message' | 'error'; text: string }
   | { kind: 'orders'; orders: Shipment[] }
 
-async function trackingRequest(path: 'link' | 'phone', body: object, signal?: AbortSignal) {
+async function trackingRequest(path: 'link' | 'phone' | 'invoice', body: object, signal?: AbortSignal) {
   return fetch('/api/order-tracking/' + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal,
   })
+}
+
+const orderDate = new Intl.DateTimeFormat('en-OM', { dateStyle: 'medium', timeZone: 'Asia/Muscat' })
+
+function InvoiceContent({ invoice }: { invoice: Invoice }) {
+  const format = new Intl.NumberFormat('en-OM', { style: 'currency', currency: invoice.currencyCode })
+  const payment = invoice.status === 'Cancelled' ? 'Order cancelled'
+    : invoice.status === 'AwaitingPayment' ? 'Awaiting online payment'
+    : invoice.onlinePayment ? 'Paid via Thawani' : 'Cash on delivery'
+  return <>
+    <h3>Invoice #{invoice.orderNumber}</h3>
+    <p><time dateTime={invoice.createdAtUtc}>{orderDate.format(new Date(invoice.createdAtUtc))}</time> · {payment}</p>
+    <p>{invoice.customerName}<br />
+      {[invoice.shippingAddress, invoice.wilaya, invoice.governorate].filter(Boolean).join(', ')}
+    </p>
+    {invoice.items.length ? <div className="tracking-invoice-table"><table>
+      <thead><tr><th scope="col">Product</th><th scope="col">Qty</th><th scope="col">Unit price</th><th scope="col">Amount</th></tr></thead>
+      <tbody>{invoice.items.map(item => <tr key={item.id}>
+        <th scope="row">{item.productName}</th><td>{item.quantity}</td>
+        <td>{format.format(item.unitPrice)}</td><td>{format.format(item.unitPrice * item.quantity)}</td>
+      </tr>)}</tbody>
+    </table></div> : <p>No items were recorded for this order.</p>}
+    <dl>
+      <div><dt>Subtotal</dt><dd>{format.format(invoice.subtotal)}</dd></div>
+      <div><dt>Delivery fee</dt><dd>{format.format(invoice.shippingFee)}</dd></div>
+      <div><dt>Total</dt><dd><strong>{format.format(invoice.total)}</strong></dd></div>
+    </dl>
+  </>
+}
+
+function OrderInvoice({ token }: { token: string }) {
+  const [invoice, setInvoice] = useState<Invoice>()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [printing, setPrinting] = useState(false)
+
+  async function load() {
+    setLoading(true)
+    setError('')
+    try {
+      const response = await trackingRequest('invoice', { token })
+      if (!response.ok) throw new Error()
+      setInvoice(await response.json())
+    } catch {
+      setError('Could not load the invoice. Try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function print() {
+    flushSync(() => setPrinting(true))
+    try {
+      window.print()
+    } finally {
+      setPrinting(false)
+    }
+  }
+
+  return <details className="tracking-invoice" onToggle={event => {
+    if (event.currentTarget.open && !invoice && !loading && !error) void load()
+  }}>
+    <summary>View invoice</summary>
+    {loading && <p role="status">Loading invoice…</p>}
+    {error && <><p role="alert">{error}</p><button type="button" onClick={() => void load()}>Try again</button></>}
+    {invoice && <>
+      <InvoiceContent invoice={invoice} />
+      <button type="button" onClick={print}>Print invoice</button>
+      {printing && createPortal(<section className="tracking-print-invoice">
+        <h1>E-store</h1>
+        <InvoiceContent invoice={invoice} />
+      </section>, document.body)}
+    </>}
+  </details>
 }
 
 export default function TrackOrder() {
@@ -109,9 +197,7 @@ export default function TrackOrder() {
                   {order.status === 'AwaitingPayment' ? 'Awaiting payment' : order.status}
                 </span>
               </div>
-              <time dateTime={order.createdAtUtc}>{new Intl.DateTimeFormat('en-OM', {
-                dateStyle: 'medium', timeZone: 'Asia/Muscat',
-              }).format(new Date(order.createdAtUtc))}</time>
+              <time dateTime={order.createdAtUtc}>{orderDate.format(new Date(order.createdAtUtc))}</time>
               <dl>
                 <div><dt>Carrier</dt><dd>{order.carrier || 'Pending'}</dd></div>
                 <div><dt>Tracking number</dt><dd>{order.trackingNumber || 'Pending'}</dd></div>
@@ -121,6 +207,7 @@ export default function TrackOrder() {
               {order.paymentUrl && <p><a href={order.paymentUrl}>Continue to Thawani sandbox</a></p>}
               {order.status === 'AwaitingPayment' && token &&
                 <button type="button" onClick={() => window.location.reload()}>Check payment status</button>}
+              <OrderInvoice token={order.trackingToken} />
             </li>)}
           </ul>
         )}
