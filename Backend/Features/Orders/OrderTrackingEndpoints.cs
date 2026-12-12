@@ -10,6 +10,25 @@ internal static class OrderTrackingEndpoints
         var tracking = app.MapGroup("/api/order-tracking");
         tracking.MapPost("/link", FindByLink);
         tracking.MapPost("/phone", FindByPhone);
+        tracking.MapPost("/invoice", FindInvoice);
+    }
+
+    private static async Task<IResult> FindInvoice(LinkRequest input, StoreDbContext db,
+        HttpContext http, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        if (input.Token == Guid.Empty) return Results.NotFound();
+
+        var invoice = await db.Orders.AsNoTracking().Where(order => order.TrackingToken == input.Token)
+            .Select(order => new
+            {
+                OrderNumber = order.Id, order.CreatedAtUtc, order.CustomerName, order.ShippingAddress,
+                order.Wilaya, order.Governorate, order.Status, order.OnlinePayment,
+                order.Subtotal, order.ShippingFee, order.Total, order.CurrencyCode,
+                Items = db.OrderItems.Where(item => item.OrderId == order.Id).OrderBy(item => item.Id)
+                    .Select(item => new { item.Id, item.ProductName, item.Quantity, item.UnitPrice }).ToList()
+            }).SingleOrDefaultAsync(ct);
+        return invoice is null ? Results.NotFound() : Results.Ok(invoice);
     }
 
     private static async Task<IResult> FindByLink(LinkRequest input, StoreDbContext db,
@@ -61,12 +80,12 @@ internal static class OrderTrackingEndpoints
 
     private static Shipment ToShipment(Order order, ThawaniGateway gateway) => new(order.Id,
         order.Status == "Fulfilled" ? "Delivered" : order.Status,
-        order.Carrier, order.TrackingNumber, order.CreatedAtUtc, order.OnlinePayment,
+        order.Carrier, order.TrackingNumber, order.CreatedAtUtc, order.OnlinePayment, order.TrackingToken,
         gateway.Enabled && order.Status == "AwaitingPayment" && order.PaymentSessionId is string sessionId
             ? gateway.CheckoutUrl(sessionId) : null);
 
     private sealed record Shipment(int OrderNumber, string Status, string? Carrier,
-        string? TrackingNumber, DateTimeOffset CreatedAtUtc, bool OnlinePayment, string? PaymentUrl);
+        string? TrackingNumber, DateTimeOffset CreatedAtUtc, bool OnlinePayment, Guid TrackingToken, string? PaymentUrl);
     private sealed record LinkRequest(Guid Token);
     private sealed record PhoneRequest(string? Phone, Guid[]? Tokens);
 }
