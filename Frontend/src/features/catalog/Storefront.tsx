@@ -19,9 +19,13 @@ export default function Storefront() {
   const [categoryId, setCategoryId] = useState('')
   const [cart, setCart] = useState(loadCart)
   const [checkoutPending, setCheckoutPending] = useState(false)
-  const [giftMessage, setGiftMessage] = useState(() => sessionStorage.getItem('store.gift-message') ?? '')
+  const [giftMessage, setGiftMessage] = useState(() => {
+    try { return sessionStorage.getItem('store.gift-message') ?? '' }
+    catch { return '' }
+  })
   const giftsPage = /^\/gifts\/?$/.test(window.location.pathname)
-  const [sharedGiftList] = useState(() => window.location.hash.startsWith('#list='))
+  const [sharedGiftList, setSharedGiftList] = useState(() =>
+    window.location.hash.startsWith('#list=') ? window.location.hash : '')
   const productId = /^\/products\/([1-9]\d*)\/?$/.exec(window.location.pathname)?.[1]
   const cartCount = Object.values(cart).reduce((count, quantity) => count + quantity, 0)
   const products = catalog.status === 'ready' ? catalog.products : []
@@ -47,8 +51,21 @@ export default function Storefront() {
 
   useEffect(() => saveCart(cart), [cart])
   useEffect(() => {
-    if (giftMessage) sessionStorage.setItem('store.gift-message', giftMessage)
-    else sessionStorage.removeItem('store.gift-message')
+    if (!giftsPage) return
+    function updateWishlist() {
+      const hash = window.location.hash
+      if (!hash || hash.startsWith('#list=')) setSharedGiftList(hash)
+    }
+    window.addEventListener('hashchange', updateWishlist)
+    return () => window.removeEventListener('hashchange', updateWishlist)
+  }, [giftsPage])
+  useEffect(() => {
+    try {
+      if (giftMessage) sessionStorage.setItem('store.gift-message', giftMessage)
+      else sessionStorage.removeItem('store.gift-message')
+    } catch {
+      // The gift message can still be submitted during this visit.
+    }
   }, [giftMessage])
 
   function addGiftBox(ids: number[], note: string) {
@@ -111,7 +128,7 @@ export default function Storefront() {
             }}>Try again</button>
           </div>}
           {catalog.status === 'ready' && <>
-            {sharedGiftList && <GiftWishlist products={products} />}
+            {sharedGiftList && <GiftWishlist key={sharedGiftList} products={products} />}
             <GiftScene products={products} />
             <div className="gift-grid">
               <GiftBox products={products} onAdd={addGiftBox} />
