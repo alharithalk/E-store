@@ -175,9 +175,24 @@ namespace Store.Api.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<string>("GiftMessage")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("Governorate")
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<bool>("OnlinePayment")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("PaymentCheckedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PaymentSessionId")
+                        .HasMaxLength(120)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(120)");
 
                     b.Property<int?>("ShipmentCompanyId")
                         .HasColumnType("int");
@@ -226,6 +241,8 @@ namespace Store.Api.Data.Migrations
 
                     b.HasIndex("TrackingToken")
                         .IsUnique();
+
+                    b.HasIndex("Status", "PaymentCheckedAtUtc");
 
                     b.ToTable("Orders");
                 });

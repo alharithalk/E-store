@@ -45,6 +45,9 @@ public sealed class StoreDbContext(DbContextOptions<StoreDbContext> options) : D
             new ShipmentCompany { Id = 2, Name = "Express Delivery", Price = 2.5m });
 
         var order = modelBuilder.Entity<Order>();
+        order.Property(o => o.GiftMessage).HasMaxLength(300);
+        order.Property(o => o.PaymentSessionId).HasMaxLength(120).IsUnicode(false);
+        order.HasIndex(o => new { o.Status, o.PaymentCheckedAtUtc });
         order.Property(o => o.Governorate).HasMaxLength(80);
         order.Property(o => o.Wilaya).HasMaxLength(80);
         order.HasOne<ShipmentCompany>().WithMany().HasForeignKey(o => o.ShipmentCompanyId)
