@@ -15,6 +15,7 @@ public sealed class Order
     public bool OnlinePayment { get; set; }
     public string? PaymentSessionId { get; set; }
     public DateTimeOffset? PaymentCheckedAtUtc { get; set; }
+    public DateTimeOffset? WhatsAppInvoiceAttemptedAtUtc { get; set; }
     public string? Governorate { get; set; }
     public string? Wilaya { get; set; }
     public int? ShipmentCompanyId { get; set; }

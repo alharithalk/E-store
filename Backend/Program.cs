@@ -12,6 +12,9 @@ builder.Services.AddHttpClient<ThawaniGateway>(client => client.Timeout = TimeSp
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<PaymentReconciliation>();
 builder.Services.AddHostedService<PaymentWorker>();
+builder.Services.AddHttpClient<WhatsAppInvoiceSender>(client => client.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHostedService<WhatsAppInvoiceWorker>();
 builder.Services.AddDbContext<StoreDbContext>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("Store"));

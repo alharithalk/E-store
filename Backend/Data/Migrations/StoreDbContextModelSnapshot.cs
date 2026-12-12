@@ -228,6 +228,9 @@ namespace Store.Api.Data.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasDefaultValueSql("NEWID()");
 
+                    b.Property<DateTimeOffset?>("WhatsAppInvoiceAttemptedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Wilaya")
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");

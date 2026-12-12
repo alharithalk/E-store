@@ -7,6 +7,10 @@ services:
       Thawani__SecretKey: "${THAWANI_SECRET_KEY:-}"
       Thawani__PublishableKey: "${THAWANI_PUBLISHABLE_KEY:-}"
       Thawani__StoreOrigin: "${STORE_PUBLIC_ORIGIN:-http://localhost:5173}"
+      WhatsApp__AccessToken: "${WHATSAPP_ACCESS_TOKEN:-}"
+      WhatsApp__PhoneNumberId: "${WHATSAPP_PHONE_NUMBER_ID:-}"
+      WhatsApp__TestRecipient: "${WHATSAPP_TEST_RECIPIENT:-}"
+      WhatsApp__TestFromUtc: "${WHATSAPP_TEST_FROM_UTC:-}"
     volumes:
       - product-photos:/app/wwwroot/uploads
     ports:
