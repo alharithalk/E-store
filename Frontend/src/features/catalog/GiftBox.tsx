@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import { formatProductPrice, type Product } from './ProductDetails'
+
+const occasions = [
+  { name: 'New job', categories: ['Stationery', 'Kitchen', 'Tech'] },
+  { name: 'Housewarming', categories: ['Home & Living', 'Kitchen'] },
+  { name: 'Birthday', categories: ['Accessories', 'Clothing', 'Tech'] },
+]
+
+export const giftMoney = new Intl.NumberFormat('en-OM', {
+  style: 'currency', currency: 'OMR', currencyDisplay: 'code',
+})
+
+export default function GiftBox({ products, onAdd }: {
+  products: Product[]
+  onAdd: (ids: number[], note: string) => string
+}) {
+  const [occasion, setOccasion] = useState(0)
+  const [budget, setBudget] = useState('15')
+  const [ids, setIds] = useState<number[]>([])
+  const [note, setNote] = useState('')
+  const [message, setMessage] = useState('')
+  const total = products.filter(product => ids.includes(product.id))
+    .reduce((sum, product) => sum + Math.round(product.price * 1000), 0)
+  const ceiling = Math.round(Number(budget) * 1000)
+
+  function suggest() {
+    const selected: number[] = []
+    let remaining = ceiling
+    for (const category of occasions[occasion].categories) {
+      const product = products.find(item => item.category.name === category && item.inStock &&
+        Math.round(item.price * 1000) <= remaining)
+      if (product) {
+        selected.push(product.id)
+        remaining -= Math.round(product.price * 1000)
+      }
+    }
+    for (const product of products) {
+      if (selected.length === 3) break
+      const price = Math.round(product.price * 1000)
+      if (product.inStock && !selected.includes(product.id) && price <= remaining &&
+          occasions[occasion].categories.includes(product.category.name)) {
+        selected.push(product.id)
+        remaining -= price
+      }
+    }
+    setIds(selected)
+    setMessage(selected.length ? '' : 'No gifts fit this budget. Try a different budget or choose products below.')
+  }
+
+  return (
+    <section className="gift-card" aria-labelledby="gift-box">
+      <h2 id="gift-box">Build a Gift Box</h2>
+      <div className="gift-fields">
+        <label>Occasion<select value={occasion} onChange={event => setOccasion(Number(event.target.value))}>
+          {occasions.map((item, index) => <option key={item.name} value={index}>{item.name}</option>)}
+        </select></label>
+        <label>Budget (OMR)<input type="number" min="0.001" step="0.001" value={budget}
+          onChange={event => setBudget(event.target.value)} /></label>
+      </div>
+      <button type="button" disabled={!Number.isFinite(ceiling) || ceiling <= 0} onClick={suggest}>Suggest a box</button>
+      <fieldset className="gift-choices">
+        <legend>Choose products</legend>
+        {products.filter(product => product.inStock || ids.includes(product.id)).map(product =>
+          <label key={product.id}>
+            <input type="checkbox" checked={ids.includes(product.id)} disabled={!product.inStock && !ids.includes(product.id)}
+              onChange={event => {
+                setIds(event.target.checked ? [...ids, product.id] : ids.filter(id => id !== product.id))
+                setMessage('')
+              }} />
+            {product.name} <span>{formatProductPrice(product)}{!product.inStock && ' · Out of stock'}</span>
+          </label>
+        )}
+      </fieldset>
+      <label>Gift message (optional)<textarea value={note} maxLength={300}
+        onChange={event => setNote(event.target.value)} /></label>
+      <p><strong>{giftMoney.format(total / 1000)}</strong> before delivery</p>
+      {total > ceiling && <p role="status">This box is over budget.</p>}
+      <button type="button" disabled={!ids.length || total > ceiling}
+        onClick={() => setMessage(onAdd(ids, note.trim()))}>Add box to cart</button>
+      {message && <p role="status">{message}</p>}
+    </section>
+  )
+}
