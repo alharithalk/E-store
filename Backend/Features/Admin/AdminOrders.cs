@@ -27,7 +27,7 @@ internal static class AdminOrders
         var order = await db.Orders.AsNoTracking().Where(row => row.Id == id)
             .Select(row => new
             {
-                row.CustomerPhone, row.CustomerEmail, row.Subtotal, row.ShippingFee, row.Total, row.CurrencyCode,
+                row.CustomerPhone, row.CustomerEmail, row.GiftMessage, row.Subtotal, row.ShippingFee, row.Total, row.CurrencyCode,
                 Items = db.OrderItems.Where(item => item.OrderId == row.Id).OrderBy(item => item.Id)
                     .Select(item => new { item.Id, item.ProductName, item.ProductSku, item.Quantity, item.UnitPrice }).ToList()
             }).SingleOrDefaultAsync(ct);
@@ -44,6 +44,8 @@ internal static class AdminOrders
         if (company is null) return Results.Problem("Choose an available shipment company.", statusCode: 400);
         var order = await db.Orders.FindAsync([id], ct);
         if (order is null) return Results.NotFound();
+        if (order.Status is "AwaitingPayment" or "Cancelled")
+            return Results.Problem("This order cannot be shipped while payment is pending or cancelled.", statusCode: 409);
         if (order.Status == "Placed" && input.Status == "Delivered" ||
             order.Status is "Delivered" or "Fulfilled" && input.Status == "Shipped")
         {
@@ -73,7 +75,8 @@ internal static class AdminOrders
             {
                 Date = DateOnly.FromDateTime(date),
                 Orders = byDay[date].Count(),
-                Value = byDay[date].Where(order => order.CurrencyCode == "OMR").Sum(order => order.Total)
+                Value = byDay[date].Where(order => order.CurrencyCode == "OMR" &&
+                    order.Status is not ("AwaitingPayment" or "Cancelled")).Sum(order => order.Total)
             };
         });
         var statuses = orders.GroupBy(order => order.Status)

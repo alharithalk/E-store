@@ -13,16 +13,20 @@ internal static class CheckoutEndpoints
     internal static void MapCheckout(this WebApplication app) =>
         app.MapPost("/api/orders", PlaceOrder);
 
-    private static async Task<IResult> PlaceOrder(Checkout request, StoreDbContext db, CancellationToken ct)
+    private static async Task<IResult> PlaceOrder(Checkout request, StoreDbContext db, ThawaniGateway gateway, CancellationToken ct)
     {
         var name = request.Name?.Trim();
         var email = request.Email?.Trim();
         var phone = request.Phone?.Trim();
         var address = request.Address?.Trim();
+        var giftMessage = request.GiftMessage?.Trim();
+        if (giftMessage?.Length == 0) giftMessage = null;
+        var online = request.PaymentMethod == "online";
         var lines = request.Items;
         if (request.RequestId == Guid.Empty || name is not { Length: > 0 and <= 150 } ||
             email is not { Length: > 0 and <= 254 } || !new EmailAddressAttribute().IsValid(email) ||
             phone is not { Length: > 0 and <= 32 } || address is not { Length: > 0 and <= 500 } ||
+            giftMessage?.Length > 300 || request.PaymentMethod is not (null or "cod" or "online") ||
             lines is not { Length: > 0 and <= 50 } ||
             lines.Any(line => line is null || line.ProductId <= 0 || line.Quantity is < 1 or > 99 ||
                 line.UnitPrice is < 0 or >= 1_000_000_000_000_000m) ||
@@ -32,10 +36,13 @@ internal static class CheckoutEndpoints
         }
 
         var sortedLines = lines.OrderBy(line => line.ProductId).ToArray();
-        var fingerprint = CreateFingerprint(request, sortedLines);
+        var fingerprint = CreateFingerprint(request, sortedLines, online, giftMessage);
         var existing = await FindOrder(db, request.RequestId, ct);
         if (existing is not null)
-            return await ExistingReceipt(existing, request, sortedLines, fingerprint, db, ct);
+            return await ExistingReceipt(existing, request, sortedLines, fingerprint, db, gateway, ct);
+
+        if (online && !gateway.Enabled)
+            return Results.Problem("Online payment is currently unavailable. Choose payment on delivery.", statusCode: 503);
 
         if (!OmanDeliveryAreas.Contains(request.Governorate, request.Wilaya) ||
             request.ShipmentCompanyId <= 0 || request.ExpectedShippingFee is null)
@@ -59,6 +66,9 @@ internal static class CheckoutEndpoints
                 CustomerEmail = email,
                 CustomerPhone = phone,
                 ShippingAddress = address,
+                GiftMessage = giftMessage,
+                OnlinePayment = online,
+                Status = online ? "AwaitingPayment" : "Placed",
                 CurrencyCode = "OMR",
                 Governorate = request.Governorate,
                 Wilaya = request.Wilaya,
@@ -97,15 +107,25 @@ internal static class CheckoutEndpoints
             {
                 return Results.Problem("This order exceeds the maximum order value.", statusCode: 400);
             }
+            if (online)
+            {
+                if (order.Total <= 0 || order.Total * 1000m > int.MaxValue)
+                    return Results.Problem("This total is outside the online payment range.", statusCode: 400);
+                order.PaymentSessionId = await gateway.CreateSession(order, ct);
+            }
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
-            return Receipt(order);
+            return Receipt(order, gateway);
+        }
+        catch (Exception error) when (error is HttpRequestException || error is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            return Results.Problem("Could not start online payment. Retry or select payment on delivery.", statusCode: 503);
         }
         catch (DbUpdateException error) when (error.InnerException is SqlException { Number: 2601 or 2627 })
         {
             existing = await FindOrder(db, request.RequestId, ct);
             if (existing is null) throw;
-            return await ExistingReceipt(existing, request, sortedLines, fingerprint, db, ct);
+            return await ExistingReceipt(existing, request, sortedLines, fingerprint, db, gateway, ct);
         }
     }
 
@@ -113,7 +133,7 @@ internal static class CheckoutEndpoints
         db.Orders.AsNoTracking().SingleOrDefaultAsync(order => order.CheckoutRequestId == requestId, ct);
 
     private static async Task<IResult> ExistingReceipt(Order order, Checkout request, Item[] lines,
-        string fingerprint, StoreDbContext db, CancellationToken ct)
+        string fingerprint, StoreDbContext db, ThawaniGateway gateway, CancellationToken ct)
     {
         if (order.CustomerName != request.Name?.Trim() ||
             !string.Equals(order.CustomerEmail, request.Email?.Trim(), StringComparison.OrdinalIgnoreCase) ||
@@ -125,9 +145,10 @@ internal static class CheckoutEndpoints
 
         if (order.CheckoutFingerprint is string savedFingerprint)
         {
-            return savedFingerprint == fingerprint ? Receipt(order) : ChangedRetry();
+            return savedFingerprint == fingerprint ? Receipt(order, gateway) : ChangedRetry();
         }
-        if (order.ShipmentCompanyId.GetValueOrDefault() != request.ShipmentCompanyId ||
+        if (request.PaymentMethod == "online" || !string.IsNullOrWhiteSpace(request.GiftMessage) ||
+            order.ShipmentCompanyId.GetValueOrDefault() != request.ShipmentCompanyId ||
             (request.ExpectedShippingFee ?? order.ShippingFee) != order.ShippingFee)
         {
             return ChangedRetry();
@@ -137,17 +158,17 @@ internal static class CheckoutEndpoints
         var savedLines = await db.OrderItems.AsNoTracking().Where(item => item.OrderId == order.Id)
             .OrderBy(item => item.ProductId)
             .Select(item => new Item(item.ProductId, item.Quantity, item.UnitPrice)).ToListAsync(ct);
-        return savedLines.SequenceEqual(lines) ? Receipt(order) : ChangedRetry();
+        return savedLines.SequenceEqual(lines) ? Receipt(order, gateway) : ChangedRetry();
     }
 
     private static IResult ChangedRetry() => Results.Problem(
         "This checkout attempt belongs to a different order. Check your earlier confirmation before placing another order.",
         statusCode: 409, type: "/problems/checkout-request-changed");
 
-    private static string CreateFingerprint(Checkout request, Item[] lines)
+    private static string CreateFingerprint(Checkout request, Item[] lines, bool online, string? giftMessage)
     {
         // Normalize decimal formatting so an equivalent retry can use a different JSON scale.
-        var payload = JsonSerializer.SerializeToUtf8Bytes(new
+        var order = new
         {
             request.ShipmentCompanyId,
             Fee = request.ExpectedShippingFee?.ToString("G29", CultureInfo.InvariantCulture),
@@ -156,17 +177,24 @@ internal static class CheckoutEndpoints
                 line.ProductId, line.Quantity,
                 Price = line.UnitPrice.ToString("G29", CultureInfo.InvariantCulture)
             })
-        });
+        };
+        // Keep payment-on-delivery retries compatible with fingerprints written before online payments.
+        var payload = online || giftMessage is not null
+            ? JsonSerializer.SerializeToUtf8Bytes(new { Order = order, Online = online, GiftMessage = giftMessage })
+            : JsonSerializer.SerializeToUtf8Bytes(order);
         return Convert.ToHexString(SHA256.HashData(payload));
     }
 
-    private static IResult Receipt(Order order) => Results.Ok(new
+    private static IResult Receipt(Order order, ThawaniGateway gateway) => Results.Ok(new
     {
         OrderNumber = order.Id, order.Status, order.CurrencyCode, order.Subtotal, order.ShippingFee, order.Total,
-        order.TrackingToken, order.Carrier, order.TrackingNumber
+        order.TrackingToken, order.Carrier, order.TrackingNumber, order.OnlinePayment,
+        PaymentUrl = gateway.Enabled && order.Status == "AwaitingPayment" && order.PaymentSessionId is string sessionId
+            ? gateway.CheckoutUrl(sessionId) : null
     });
 
     private sealed record Checkout(Guid RequestId, string? Name, string? Email, string? Phone, string? Address, Item[]? Items,
-        string? Governorate, string? Wilaya, int ShipmentCompanyId, decimal? ExpectedShippingFee);
+        string? Governorate, string? Wilaya, int ShipmentCompanyId, decimal? ExpectedShippingFee,
+        string? PaymentMethod, string? GiftMessage);
     private sealed record Item(int ProductId, int Quantity, decimal UnitPrice);
 }

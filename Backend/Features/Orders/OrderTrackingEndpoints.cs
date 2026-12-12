@@ -13,16 +13,23 @@ internal static class OrderTrackingEndpoints
     }
 
     private static async Task<IResult> FindByLink(LinkRequest input, StoreDbContext db,
+        PaymentReconciliation payments, ThawaniGateway gateway,
         HttpContext http, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "no-store";
         if (input.Token == Guid.Empty) return Results.NotFound();
 
         var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(row => row.TrackingToken == input.Token, ct);
-        return order is null ? Results.NotFound() : Results.Ok(ToShipment(order));
+        if (order is null) return Results.NotFound();
+        if (order.Status == "AwaitingPayment")
+        {
+            await payments.Reconcile(order, ct);
+            order = await db.Orders.AsNoTracking().SingleAsync(row => row.Id == order.Id, ct);
+        }
+        return Results.Ok(ToShipment(order, gateway));
     }
 
-    private static async Task<IResult> FindByPhone(PhoneRequest input, StoreDbContext db,
+    private static async Task<IResult> FindByPhone(PhoneRequest input, StoreDbContext db, ThawaniGateway gateway,
         HttpContext http, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "no-store";
@@ -40,7 +47,8 @@ internal static class OrderTrackingEndpoints
         var orders = await db.Orders.AsNoTracking().Where(order => input.Tokens.Contains(order.TrackingToken))
             .OrderByDescending(order => order.CreatedAtUtc).ThenByDescending(order => order.Id).ToListAsync(ct);
 
-        return Results.Ok(orders.Where(order => NormalizePhone(order.CustomerPhone) == phone).Select(ToShipment));
+        return Results.Ok(orders.Where(order => NormalizePhone(order.CustomerPhone) == phone)
+            .Select(order => ToShipment(order, gateway)));
     }
 
     internal static string NormalizePhone(string phone)
@@ -51,12 +59,14 @@ internal static class OrderTrackingEndpoints
         return digits;
     }
 
-    private static Shipment ToShipment(Order order) => new(order.Id,
+    private static Shipment ToShipment(Order order, ThawaniGateway gateway) => new(order.Id,
         order.Status == "Fulfilled" ? "Delivered" : order.Status,
-        order.Carrier, order.TrackingNumber, order.CreatedAtUtc);
+        order.Carrier, order.TrackingNumber, order.CreatedAtUtc, order.OnlinePayment,
+        gateway.Enabled && order.Status == "AwaitingPayment" && order.PaymentSessionId is string sessionId
+            ? gateway.CheckoutUrl(sessionId) : null);
 
     private sealed record Shipment(int OrderNumber, string Status, string? Carrier,
-        string? TrackingNumber, DateTimeOffset CreatedAtUtc);
+        string? TrackingNumber, DateTimeOffset CreatedAtUtc, bool OnlinePayment, string? PaymentUrl);
     private sealed record LinkRequest(Guid Token);
     private sealed record PhoneRequest(string? Phone, Guid[]? Tokens);
 }

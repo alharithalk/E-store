@@ -9,9 +9,10 @@ internal static class DeliveryOptions
 {
     internal static void MapDeliveryOptions(this WebApplication app)
     {
-        app.MapGet("/api/delivery-options", async (StoreDbContext db, CancellationToken ct) => new
+        app.MapGet("/api/delivery-options", async (StoreDbContext db, ThawaniGateway gateway, CancellationToken ct) => new
         {
             Companies = await ListCompanies(db, ct),
+            OnlinePaymentAvailable = gateway.Enabled,
             Governorates = OmanDeliveryAreas.Governorates
                 .Select(g => new { Name = g.Key, Wilayas = g.Value })
         });
