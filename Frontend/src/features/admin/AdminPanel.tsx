@@ -13,6 +13,7 @@ type Order = {
   id: number; customerName: string; shippingAddress: string; status: string
   carrier: string | null; trackingNumber: string | null; total: number; currencyCode: string
   shipmentCompanyId: number | null; governorate: string | null; wilaya: string | null
+  onlinePayment: boolean; createdAtUtc: string
 }
 type OrderDetails = {
   giftMessage: string | null
@@ -43,6 +44,12 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 const money = (value: number, currency = 'OMR') =>
   new Intl.NumberFormat('en-OM', { style: 'currency', currency }).format(value)
+
+function paymentLabel(order: Order) {
+  if (order.status === 'Cancelled') return 'Payment cancelled'
+  if (!order.onlinePayment) return 'Cash on delivery · collection unrecorded'
+  return order.status === 'AwaitingPayment' ? 'Online · awaiting payment' : 'Online · paid via Thawani'
+}
 
 export default function AdminPanel() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
@@ -272,10 +279,10 @@ function ShipmentCard({ order, companies, busy, save }: {
 }) {
   return <article className="admin-order">
     <h3>Order #{order.id}<span className="admin-order-status">{order.status}</span></h3>
+    <p><strong>{paymentLabel(order)}</strong></p>
     <p>{[order.customerName, order.governorate, order.wilaya, order.shippingAddress, money(order.total, order.currencyCode)]
       .filter(Boolean).join(' · ')}</p>
     <PackingDetails orderId={order.id} />
-    {order.status === 'AwaitingPayment' && <p>Waiting for payment confirmation.</p>}
     {order.carrier && order.shipmentCompanyId === null && <p>Previous carrier: {order.carrier}</p>}
     {order.status !== 'AwaitingPayment' && order.status !== 'Cancelled' && <form onSubmit={event => {
       event.preventDefault()

@@ -15,7 +15,7 @@ internal static class AdminOrders
                 {
                     order.Id, order.CustomerName, order.ShippingAddress, order.Governorate, order.Wilaya,
                     order.Status, order.Carrier, order.ShipmentCompanyId,
-                    order.TrackingNumber, order.Total, order.CurrencyCode, order.CreatedAtUtc
+                    order.TrackingNumber, order.Total, order.CurrencyCode, order.CreatedAtUtc, order.OnlinePayment
                 }).ToListAsync(ct));
         admin.MapGet("/orders/{id:int}", GetOrderDetails);
         admin.MapPut("/orders/{id:int}/shipment", UpdateShipment);
