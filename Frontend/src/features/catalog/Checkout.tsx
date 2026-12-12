@@ -58,7 +58,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
   const [governorate, setGovernorate] = useState('')
   const [wilaya, setWilaya] = useState('')
   const [companyId, setCompanyId] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState('cod')
+  const [paymentMethod, setPaymentMethod] = useState('')
   const submitting = useRef(false)
   const lines = Object.entries(cart).map(([id, quantity]) => ({
     id: Number(id), quantity, product: products.find(product => product.id === Number(id)),
@@ -90,7 +90,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
 
   async function placeOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting.current || unavailable || exceedsStock || !lines.length || !company || !governorate || !wilaya) return
+    if (submitting.current || unavailable || exceedsStock || !lines.length || !company || !governorate || !wilaya || !paymentMethod) return
     if (paymentMethod === 'online' && !canPayOnline) {
       setError('Online payment is unavailable for this order. Choose payment on delivery to continue.')
       return
@@ -134,7 +134,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
       setGovernorate('')
       setWilaya('')
       setCompanyId('')
-      setPaymentMethod('cod')
+      setPaymentMethod('')
       onPlaced()
       document.getElementById('cart')?.focus()
     } catch (problem) {
@@ -238,15 +238,17 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
               }}>Try again</button>
             </div>}
             {!delivery && !deliveryError && <p role="status">Loading delivery options…</p>}
-            {canPayOnline || paymentMethod === 'online' ? <label className="checkout-payment-method">Payment method
-              <select value={paymentMethod} disabled={pending} onChange={event => setPaymentMethod(event.target.value)}>
-                <option value="cod">Payment on delivery</option>
-                <option value="online" disabled={!canPayOnline}>Card payment · Thawani sandbox</option>
+            <label className="checkout-payment-method">Payment method
+              <select required value={paymentMethod} disabled={pending} onChange={event => setPaymentMethod(event.target.value)}>
+                <option value="" disabled>Choose a payment method</option>
+                <option value="cod">Cash on delivery</option>
+                <option value="online" disabled={!canPayOnline}>Online payment · Thawani sandbox</option>
               </select>
-            </label> : <p>Payment on delivery</p>}
+            </label>
+            {delivery && !delivery.onlinePaymentAvailable && <p>Thawani sandbox is unavailable until the store configures it.</p>}
             {unavailable && <p>Remove unavailable products to continue.</p>}
             {error && <p role="alert">{error}</p>}
-            <button type="submit" disabled={pending || unavailable || exceedsStock || !company || !governorate || !wilaya || deliveryError}>{pending ? 'Placing order…' : 'Place order'}</button>
+            <button type="submit" disabled={pending || unavailable || exceedsStock || !company || !governorate || !wilaya || deliveryError || !paymentMethod || (paymentMethod === 'online' && !canPayOnline)}>{pending ? 'Placing order…' : 'Place order'}</button>
           </form>
         </div>
       )}
