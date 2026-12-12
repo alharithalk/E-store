@@ -2,6 +2,15 @@
 
 The scaffold includes an ASP.NET Core API, a React storefront, and SQL Server for local development.
 
+## Test automatic invoices on WhatsApp
+
+1. In Meta's WhatsApp API Setup, copy the test sender's **Phone number ID** and access token into `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_ACCESS_TOKEN` in the Git-ignored `.env`. Add and verify a test recipient in Meta. Put that number in `WHATSAPP_TEST_RECIPIENT` as international digits, such as `968XXXXXXXX`. [Meta WhatsApp overview](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
+2. From that recipient's WhatsApp account, send a message to the test business number to open a customer service window for the text invoice. Put the current UTC time into `WHATSAPP_TEST_FROM_UTC` using `yyyy-MM-ddTHH:mm:ssZ`. You can get the value in PowerShell with `[DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")`.
+3. Apply the migration with `docker compose run --build --rm api --migrate`, then run `docker compose up -d api`.
+4. Place a new order using the verified recipient's number. Cash-on-delivery invoices are eligible after checkout, and online invoices after Thawani confirms payment. The API checks every 15 seconds and sends an itemized text invoice to that single test recipient.
+
+Use `docker compose logs api` to check whether Meta accepted the invoice. If Meta rejects the request, fix the test setup and place a fresh test order. The worker records one attempt per order to avoid duplicate messages when the outcome is uncertain. Leave the WhatsApp values blank to disable the test.
+
 ## Start the store with Docker
 
 Install and start Docker Desktop with Linux containers enabled. Run the commands below from the repository root in PowerShell. Docker Compose builds the API and storefront from their Dockerfiles and starts SQL Server.
