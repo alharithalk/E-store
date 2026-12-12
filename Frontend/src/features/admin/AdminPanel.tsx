@@ -54,10 +54,13 @@ function paymentLabel(order: Order) {
 export default function AdminPanel() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   const [tab, setTab] = useState<Tab>('Dashboard')
+  const [shipmentFilter, setShipmentFilter] = useState('all')
   const [data, setData] = useState<AdminData>()
   const [editing, setEditing] = useState<Product | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const visibleOrders = data?.orders.filter(order => shipmentFilter === 'all' ||
+    order.status === shipmentFilter || (shipmentFilter === 'Delivered' && order.status === 'Fulfilled')) ?? []
 
   async function refresh() {
     const [categories, products, orders, dashboard, companies] = await Promise.all([
@@ -261,8 +264,19 @@ export default function AdminPanel() {
           </section>
           <section className="admin-card">
           <h2>Shipments</h2>
+          <label>Filter by delivery status
+            <select value={shipmentFilter} onChange={event => setShipmentFilter(event.target.value)}>
+              <option value="all">All orders</option>
+              <option value="Placed">Waiting for delivery</option>
+              <option value="Shipped">Shipped</option>
+              <option value="Delivered">Delivered</option>
+              <option value="AwaitingPayment">Awaiting payment</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </label>
           {!data.orders.length && <p>No orders yet.</p>}
-          {data.orders.map(order => <ShipmentCard key={order.id + order.status} order={order} companies={data.companies} busy={busy}
+          {data.orders.length > 0 && !visibleOrders.length && <p>No orders match this status.</p>}
+          {visibleOrders.map(order => <ShipmentCard key={order.id + order.status} order={order} companies={data.companies} busy={busy}
             save={body => void perform(async () => {
               await request('/orders/' + order.id + '/shipment', { method: 'PUT', body })
               await refresh()
