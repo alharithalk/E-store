@@ -33,13 +33,16 @@ export function saveCart(cart: Cart) {
   localStorage.setItem(cartKey, JSON.stringify(cart))
 }
 
-export default function Checkout({ cart, products, onQuantity, onPlaced, onRefresh, onPending }: {
+export default function Checkout({ cart, products, onQuantity, onPlaced, onRefresh, onPending,
+  giftMessage, onGiftMessage }: {
   cart: Cart
   products: CartProduct[]
   onQuantity: (id: number, quantity: number) => void
   onPlaced: () => void
   onRefresh: () => void
   onPending: (pending: boolean) => void
+  giftMessage: string
+  onGiftMessage: (message: string) => void
 }) {
   const [receipt, setReceipt] = useState<Receipt>()
   const [error, setError] = useState('')
@@ -206,6 +209,10 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
                     <option key={option.id} value={option.id}>{option.name} · {money.format(option.price)}</option>
                   ))}
                 </select>
+              </label>
+              <label>Gift message for this order (optional)
+                <textarea name="giftMessage" value={giftMessage} maxLength={300}
+                  onChange={event => onGiftMessage(event.target.value)} />
               </label>
             </fieldset>
             {deliveryError && <div role="alert">

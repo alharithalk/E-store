@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import Checkout, { loadCart, saveCart, stockLimit } from './Checkout'
 import ProductDetails, { formatProductPrice } from './ProductDetails'
 import type { Product } from './ProductDetails'
+import GiftBox from './GiftBox'
+import GiftFinder from './GiftFinder'
+import GiftScene from './GiftScene'
+import GiftWishlist from './GiftWishlist'
 import './storefront.css'
 
 type CatalogState =
@@ -15,6 +19,9 @@ export default function Storefront() {
   const [categoryId, setCategoryId] = useState('')
   const [cart, setCart] = useState(loadCart)
   const [checkoutPending, setCheckoutPending] = useState(false)
+  const [giftMessage, setGiftMessage] = useState(() => sessionStorage.getItem('store.gift-message') ?? '')
+  const giftsPage = /^\/gifts\/?$/.test(window.location.pathname)
+  const [sharedGiftList] = useState(() => window.location.hash.startsWith('#list='))
   const productId = /^\/products\/([1-9]\d*)\/?$/.exec(window.location.pathname)?.[1]
   const cartCount = Object.values(cart).reduce((count, quantity) => count + quantity, 0)
   const products = catalog.status === 'ready' ? catalog.products : []
@@ -39,6 +46,24 @@ export default function Storefront() {
   }
 
   useEffect(() => saveCart(cart), [cart])
+  useEffect(() => {
+    if (giftMessage) sessionStorage.setItem('store.gift-message', giftMessage)
+    else sessionStorage.removeItem('store.gift-message')
+  }, [giftMessage])
+
+  function addGiftBox(ids: number[], note: string) {
+    if (checkoutPending) return 'Wait for checkout to finish before changing the cart.'
+    if (Object.keys(cart).length + ids.filter(id => !cart[id]).length > 50) return 'There are too many different products in your cart.'
+    for (const id of ids) {
+      const product = products.find(item => item.id === id)
+      if (!product?.inStock || (cart[id] ?? 0) >= stockLimit(product.stockQuantity)) {
+        return 'There is not enough stock for the whole box. Review your selections and cart.'
+      }
+    }
+    setCart(current => ({ ...current, ...Object.fromEntries(ids.map(id => [id, (current[id] ?? 0) + 1])) }))
+    if (note) setGiftMessage(note)
+    return 'Gift box added to your cart.'
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -69,12 +94,32 @@ export default function Storefront() {
         <a className="storefront-brand" href="/">E-store</a>
         <nav className="storefront-nav" aria-label="Store navigation">
           <a className="storefront-cart-link" href="#cart">Cart <span>{cartCount}</span></a>
+          <a href="/gifts">Gift studio</a>
           <a href="/track-order">Track order</a>
           <a href="/admin">Store admin</a>
         </nav>
       </header>
       <main className="storefront-main">
-        {productId ? (
+        {giftsPage ? <>
+          <h1 className="gift-title">Gift studio</h1>
+          {catalog.status === 'loading' && <p role="status">Loading gifts…</p>}
+          {catalog.status === 'error' && <div className="storefront-notice" role="alert">
+            <p>Gifts couldn’t load.</p>
+            <button type="button" onClick={() => {
+              setCatalog({ status: 'loading' })
+              setAttempt(value => value + 1)
+            }}>Try again</button>
+          </div>}
+          {catalog.status === 'ready' && <>
+            {sharedGiftList && <GiftWishlist products={products} />}
+            <GiftScene products={products} />
+            <div className="gift-grid">
+              <GiftBox products={products} onAdd={addGiftBox} />
+              <GiftFinder products={products} />
+              {!sharedGiftList && <GiftWishlist products={products} />}
+            </div>
+          </>}
+        </> : productId ? (
           <ProductDetails id={productId} refresh={attempt} cartQuantity={cart[Number(productId)] ?? 0}
             disabled={checkoutPending || (!cart[Number(productId)] && Object.keys(cart).length >= 50)}
             onAdd={addToCart} />
@@ -119,7 +164,8 @@ export default function Storefront() {
         </>}
         {catalog.status === 'ready' && (
           <Checkout cart={cart} products={catalog.products} onQuantity={changeQuantity}
-            onPlaced={() => { setCart({}); setAttempt(value => value + 1) }}
+            giftMessage={giftMessage} onGiftMessage={setGiftMessage}
+            onPlaced={() => { setCart({}); setGiftMessage(''); setAttempt(value => value + 1) }}
             onPending={setCheckoutPending} onRefresh={() => setAttempt(value => value + 1)} />
         )}
       </main>
