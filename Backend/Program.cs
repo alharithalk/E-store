@@ -8,6 +8,10 @@ var migrate = args.Contains("--migrate");
 var seedDemo = migrate && args.Contains("--seed-demo");
 var builder = WebApplication.CreateBuilder(args.Where(arg => arg is not "--migrate" and not "--seed-demo").ToArray());
 builder.Services.AddStoreAdmin();
+builder.Services.AddHttpClient<ThawaniGateway>(client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddScoped<PaymentReconciliation>();
+builder.Services.AddHostedService<PaymentWorker>();
 builder.Services.AddDbContext<StoreDbContext>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("Store"));
