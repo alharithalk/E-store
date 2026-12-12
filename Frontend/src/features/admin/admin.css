@@ -58,3 +58,11 @@
 .admin-packing-summary { display: grid; gap: .35rem; }
 .admin-packing-summary div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .65rem; }
 .admin-packing-summary dd { margin: 0; overflow-wrap: anywhere; }
+.admin-print-invoice { display: none; }
+@media print {
+  body:has(> .admin-print-invoice) > :not(.admin-print-invoice) { display: none !important; }
+  .admin-print-invoice { display: block; color: #111; padding: 1rem; overflow-wrap: anywhere; }
+  .admin-print-invoice table { width: 100%; border-collapse: collapse; text-align: left; }
+  .admin-print-invoice th, .admin-print-invoice td { padding: .45rem; border-bottom: 1px solid #aaa; }
+  .admin-print-invoice tr, .admin-print-invoice dl { break-inside: avoid; }
+}

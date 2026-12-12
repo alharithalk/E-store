@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import './admin.css'
 
 type Category = { id: number; name: string }
@@ -296,7 +297,7 @@ function ShipmentCard({ order, companies, busy, save }: {
     <p><strong>{paymentLabel(order)}</strong></p>
     <p>{[order.customerName, order.governorate, order.wilaya, order.shippingAddress, money(order.total, order.currencyCode)]
       .filter(Boolean).join(' · ')}</p>
-    <PackingDetails orderId={order.id} />
+    <PackingDetails order={order} />
     {order.carrier && order.shipmentCompanyId === null && <p>Previous carrier: {order.carrier}</p>}
     {order.status !== 'AwaitingPayment' && order.status !== 'Cancelled' && <form onSubmit={event => {
       event.preventDefault()
@@ -321,10 +322,21 @@ function ShipmentCard({ order, companies, busy, save }: {
   </article>
 }
 
-function PackingDetails({ orderId }: { orderId: number }) {
+function PackingDetails({ order: shipment }: { order: Order }) {
+  const orderId = shipment.id
   const [order, setOrder] = useState<OrderDetails>()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [printing, setPrinting] = useState(false)
+
+  function printInvoice() {
+    flushSync(() => setPrinting(true))
+    try {
+      window.print()
+    } finally {
+      setPrinting(false)
+    }
+  }
 
   async function load() {
     setLoading(true)
@@ -369,8 +381,39 @@ function PackingDetails({ orderId }: { orderId: number }) {
         <div><dt>Delivery fee</dt><dd>{money(order.shippingFee, order.currencyCode)}</dd></div>
         <div><dt>Order total</dt><dd>{money(order.total, order.currencyCode)}</dd></div>
       </dl>
+      <button type="button" onClick={printInvoice}>Print invoice</button>
+      {printing && createPortal(<Invoice order={shipment} details={order} />, document.body)}
     </>}
   </details>
+}
+
+function Invoice({ order, details }: { order: Order; details: OrderDetails }) {
+  const formatAmount = (value: number) => money(value, details.currencyCode)
+  return <section className="admin-print-invoice" aria-label={`Invoice for order ${order.id}`}>
+    <h1>E-store invoice #{order.id}</h1>
+    <p>Order date <time dateTime={order.createdAtUtc}>
+      {new Intl.DateTimeFormat('en-OM', { dateStyle: 'medium', timeZone: 'Asia/Muscat' }).format(new Date(order.createdAtUtc))}
+    </time></p>
+    <p>{paymentLabel(order)}</p>
+    <h2>Bill to</h2>
+    <p>{order.customerName}<br />
+      {[order.shippingAddress, order.wilaya, order.governorate].filter(Boolean).join(', ')}<br />
+      {details.customerEmail}<br />{details.customerPhone}
+    </p>
+    <table>
+      <thead><tr><th scope="col">Item</th><th scope="col">SKU</th><th scope="col">Quantity</th>
+        <th scope="col">Unit price</th><th scope="col">Amount</th></tr></thead>
+      <tbody>{details.items.map(item => <tr key={item.id}>
+        <th scope="row">{item.productName}</th><td>{item.productSku}</td><td>{item.quantity}</td>
+        <td>{formatAmount(item.unitPrice)}</td><td>{formatAmount(item.unitPrice * item.quantity)}</td>
+      </tr>)}</tbody>
+    </table>
+    <dl className="admin-packing-summary">
+      <div><dt>Subtotal</dt><dd>{formatAmount(details.subtotal)}</dd></div>
+      <div><dt>Delivery fee</dt><dd>{formatAmount(details.shippingFee)}</dd></div>
+      <div><dt><strong>Total</strong></dt><dd><strong>{formatAmount(details.total)}</strong></dd></div>
+    </dl>
+  </section>
 }
 
 function Dashboard({ data }: { data: DashboardData }) {
