@@ -4,10 +4,15 @@ import { saveTrackingToken, trackingUrl } from '../orders/trackingLinks'
 
 export type Cart = Record<number, number>
 export type CartProduct = { id: number; name: string; price: number; inStock: boolean; stockQuantity: number }
-type Receipt = { orderNumber: number; subtotal: number; shippingFee: number; total: number; currencyCode: string; trackingToken: string; carrier: string; trackingNumber: string }
+type Receipt = {
+  orderNumber: number; subtotal: number; shippingFee: number; total: number; currencyCode: string
+  trackingToken: string; carrier: string; trackingNumber: string; status: string
+  onlinePayment: boolean; paymentUrl: string | null
+}
 type DeliveryOptions = {
   companies: { id: number; name: string; price: number }[]
   governorates: { name: string; wilayas: string[] }[]
+  onlinePaymentAvailable: boolean
 }
 
 const cartKey = 'store.cart'
@@ -53,6 +58,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
   const [governorate, setGovernorate] = useState('')
   const [wilaya, setWilaya] = useState('')
   const [companyId, setCompanyId] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('cod')
   const submitting = useRef(false)
   const lines = Object.entries(cart).map(([id, quantity]) => ({
     id: Number(id), quantity, product: products.find(product => product.id === Number(id)),
@@ -62,6 +68,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
   const exceedsStock = lines.some(line => line.product?.inStock && line.quantity > stockLimit(line.product.stockQuantity))
   const hasItems = lines.length > 0
   const company = delivery?.companies.find(option => String(option.id) === companyId)
+  const canPayOnline = delivery?.onlinePaymentAvailable && company && subtotal + company.price > 0
   const wilayas = delivery?.governorates.find(area => area.name === governorate)?.wilayas ?? []
 
   useEffect(() => {
@@ -84,6 +91,10 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
   async function placeOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting.current || unavailable || exceedsStock || !lines.length || !company || !governorate || !wilaya) return
+    if (paymentMethod === 'online' && !canPayOnline) {
+      setError('Online payment is unavailable for this order. Choose payment on delivery to continue.')
+      return
+    }
     const form = event.currentTarget
     const details = Object.fromEntries(new FormData(form))
     submitting.current = true
@@ -98,7 +109,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...details, requestId, governorate, wilaya,
+          ...details, requestId, governorate, wilaya, paymentMethod,
           shipmentCompanyId: company.id, expectedShippingFee: company.price,
           items: lines.map(line => ({ productId: line.id, quantity: line.quantity, unitPrice: line.product?.price })),
         }),
@@ -123,6 +134,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
       setGovernorate('')
       setWilaya('')
       setCompanyId('')
+      setPaymentMethod('cod')
       onPlaced()
       document.getElementById('cart')?.focus()
     } catch (problem) {
@@ -139,8 +151,11 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
       <h2 id="cart-title">Your cart</h2>
       {receipt && (
         <div className="storefront-receipt" role="status">
-          <h3>Order #{receipt.orderNumber} placed</h3>
-          <p>{money.format(receipt.total)} due on delivery.</p>
+          <h3>Order #{receipt.orderNumber} {receipt.status === 'AwaitingPayment' ? 'awaiting payment'
+            : receipt.status === 'Cancelled' ? 'cancelled' : 'placed'}</h3>
+          {!receipt.onlinePayment && <p>{money.format(receipt.total)} due on delivery.</p>}
+          {receipt.onlinePayment && receipt.status === 'AwaitingPayment' && <p>{money.format(receipt.total)} pending payment.</p>}
+          {receipt.paymentUrl && <p><a className="storefront-action" href={receipt.paymentUrl}>Continue to Thawani sandbox</a></p>}
           {receipt.carrier && <p>{receipt.carrier} · {receipt.trackingNumber}</p>}
           <p><a href={trackingUrl(receipt.trackingToken)}>Open your private tracking link</a></p>
         </div>
@@ -223,7 +238,12 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
               }}>Try again</button>
             </div>}
             {!delivery && !deliveryError && <p role="status">Loading delivery options…</p>}
-            <p>Payment on delivery</p>
+            {canPayOnline || paymentMethod === 'online' ? <label className="checkout-payment-method">Payment method
+              <select value={paymentMethod} disabled={pending} onChange={event => setPaymentMethod(event.target.value)}>
+                <option value="cod">Payment on delivery</option>
+                <option value="online" disabled={!canPayOnline}>Card payment · Thawani sandbox</option>
+              </select>
+            </label> : <p>Payment on delivery</p>}
             {unavailable && <p>Remove unavailable products to continue.</p>}
             {error && <p role="alert">{error}</p>}
             <button type="submit" disabled={pending || unavailable || exceedsStock || !company || !governorate || !wilaya || deliveryError}>{pending ? 'Placing order…' : 'Place order'}</button>

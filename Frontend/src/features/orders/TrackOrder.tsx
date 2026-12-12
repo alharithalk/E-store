@@ -9,6 +9,8 @@ type Shipment = {
   carrier: string | null
   trackingNumber: string | null
   createdAtUtc: string
+  onlinePayment: boolean
+  paymentUrl: string | null
 }
 
 type Result =
@@ -103,7 +105,9 @@ export default function TrackOrder() {
             {result.orders.map(order => <li className="track-order-card" key={order.orderNumber}>
               <div className="track-order-heading">
                 <h2>Order #{order.orderNumber}</h2>
-                <span className="storefront-stock" data-available={order.status === 'Delivered'}>{order.status}</span>
+                <span className="storefront-stock" data-available={order.status === 'Delivered'}>
+                  {order.status === 'AwaitingPayment' ? 'Awaiting payment' : order.status}
+                </span>
               </div>
               <time dateTime={order.createdAtUtc}>{new Intl.DateTimeFormat('en-OM', {
                 dateStyle: 'medium', timeZone: 'Asia/Muscat',
@@ -112,6 +116,11 @@ export default function TrackOrder() {
                 <div><dt>Carrier</dt><dd>{order.carrier || 'Pending'}</dd></div>
                 <div><dt>Tracking number</dt><dd>{order.trackingNumber || 'Pending'}</dd></div>
               </dl>
+              {order.onlinePayment && order.status !== 'Cancelled' && order.status !== 'AwaitingPayment' &&
+                <p>Payment confirmed</p>}
+              {order.paymentUrl && <p><a href={order.paymentUrl}>Continue to Thawani sandbox</a></p>}
+              {order.status === 'AwaitingPayment' && token &&
+                <button type="button" onClick={() => window.location.reload()}>Check payment status</button>}
             </li>)}
           </ul>
         )}
