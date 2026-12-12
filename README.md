@@ -72,3 +72,9 @@ Open http://localhost:5173/gifts to build a gift box, browse gift suggestions, s
 Keep the sandbox secret and publishable keys in the Git-ignored `.env` as `THAWANI_SECRET_KEY` and `THAWANI_PUBLISHABLE_KEY`. Set `STORE_PUBLIC_ORIGIN` to the storefront origin that the shopper can open after payment. The default is `http://localhost:5173`. Use an HTTPS storefront origin if Thawani rejects a local return URL. [Thawani developer portal](https://thawani.om/developers)
 
 After saving the keys, run `docker compose up -d api` to load the updated configuration. With both sandbox keys configured, choose a shipment company and select **Online payment · Thawani sandbox** at checkout, then select **Place order** to open Thawani's hosted test checkout. The API verifies the session ID, order reference, total, and currency before releasing a paid online order for fulfillment. **Cash on delivery** is available with or without sandbox keys.
+
+### Run a sandbox checkout test
+
+1. For local testing, use the published UAT keys in the **Secret and Publishable Keys** section and load them into the API as described above. [Thawani sandbox credentials](https://thawani-technologies.stoplight.io/docs/thawani-ecommerce-api/5534c91789a48-thawani-e-commerce-api#secret-and-publishable-keys)
+2. Add a product to the cart, enter sample delivery details, and place the order using online payment. If the browser stays on the receipt, select **Continue to Thawani sandbox**.
+3. Enter the documented approval test card ending in `4242` with a future expiry and use the test OTP when prompted. After returning to the store, confirm that tracking shows **Placed** and **Payment confirmed**. [Thawani test cards and OTP](https://thawani-technologies.stoplight.io/docs/thawani-ecommerce-api/7c0f75e1668d7-thawani-test-card)
