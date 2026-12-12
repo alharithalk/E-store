@@ -136,6 +136,10 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
       setCompanyId('')
       setPaymentMethod('')
       onPlaced()
+      if (order.onlinePayment && order.paymentUrl) {
+        window.location.assign(order.paymentUrl)
+        return
+      }
       document.getElementById('cart')?.focus()
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Could not place your order. Try again.')
