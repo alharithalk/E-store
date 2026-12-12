@@ -113,7 +113,6 @@ export default function Storefront() {
           <a className="storefront-cart-link" href="#cart">Cart <span>{cartCount}</span></a>
           <a href="/gifts">Gift studio</a>
           <a href="/track-order">Track order</a>
-          <a href="/admin">Store admin</a>
         </nav>
       </header>
       <main className="storefront-main">
