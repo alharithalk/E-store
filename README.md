@@ -2,14 +2,14 @@
 
 The scaffold includes an ASP.NET Core API, a React storefront, and SQL Server for local development.
 
-## Start the store
+## Start the store with Docker
 
-Install and start Docker Desktop with Linux containers enabled. From the repository root in PowerShell, verify Docker and create your local configuration.
+Install and start Docker Desktop with Linux containers enabled. Run the commands below from the repository root in PowerShell. Docker Compose builds the API and storefront from their Dockerfiles and starts SQL Server.
 
 ```powershell
 docker version
 docker compose version
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Set `SQL_SERVER_PASSWORD` in `.env` before starting the stack. For local development, use a unique password of at least 16 characters with uppercase and lowercase letters, numbers, and an exclamation mark. Wrap the value in single quotes in the file.
@@ -32,13 +32,23 @@ docker compose run --rm api --migrate --seed-demo
 
 The seed is safe to rerun. The sample order uses OMR. The bundled placeholder images are available at `http://localhost:8080/demo/mug.png`, `/demo/mug-side.png`, and `/demo/notebook.png`.
 
+Check container status with `docker compose ps`. To follow logs, use `docker compose logs -f`. Press Ctrl+C to exit the log viewer while the store keeps running.
+
+## Shut down the store
+
+Stop the containers and keep them for the next session.
+
 ```powershell
-docker compose ps
-docker compose logs -f
+docker compose stop
+```
+
+Resume with `docker compose start`. To stop and remove the containers and the Compose network, use:
+
+```powershell
 docker compose down
 ```
 
-SQL Server data persists in the `sql-data` volume across restarts. Rebuild the affected service with `docker compose up --build -d` after editing its source.
+Both shutdown commands preserve SQL Server data and uploaded photos in the `sql-data` and `product-photos` volumes. Use `docker compose up --build -d` to start after `down` or rebuild after editing source files.
 
 ## Store admin
 
@@ -48,7 +58,7 @@ Use **Products** to add and edit products, update inventory, and upload or reord
 
 ## Guest checkout
 
-Open http://localhost:5173, add products to the cart, and enter delivery details to place a local order. Checkout uses payment on delivery. Select an Oman governorate and wilaya, enter the address and directions, and choose a shipment company. Its configured price is used for the delivery fee. The order number appears on confirmation. The order and its shipment status are available in the admin panel.
+Open http://localhost:5173, add products to the cart, and enter delivery details. Select an Oman governorate and wilaya, enter the address and directions, and choose a shipment company. The delivery fee comes from the selected company. Choose **Cash on delivery** or **Online payment · Thawani sandbox** before selecting **Place order**. The order number appears on confirmation. The order and its shipment status are available in the admin panel.
 
 ## Demo categories and SKUs
 
@@ -61,4 +71,4 @@ Open http://localhost:5173/gifts to build a gift box, browse gift suggestions, s
 
 Keep the sandbox secret and publishable keys in the Git-ignored `.env` as `THAWANI_SECRET_KEY` and `THAWANI_PUBLISHABLE_KEY`. Set `STORE_PUBLIC_ORIGIN` to the storefront origin that the shopper can open after payment. The default is `http://localhost:5173`. Use an HTTPS storefront origin if Thawani rejects a local return URL. [Thawani developer portal](https://thawani.om/developers)
 
-Run `docker compose run --build --rm api --migrate`, then `docker compose up --build -d api frontend`. Checkout offers sandbox card payment when both keys are configured. Payment on delivery is also available. The API polls Thawani for the final result and only releases an online order for fulfillment after the session ID, order reference, total, and currency match the verified payment.
+After saving the keys, run `docker compose up -d api` to load the updated configuration. With both sandbox keys configured, choose a shipment company and select **Online payment · Thawani sandbox** at checkout, then select **Place order** to open Thawani's hosted test checkout. The API verifies the session ID, order reference, total, and currency before releasing a paid online order for fulfillment. **Cash on delivery** is available with or without sandbox keys.
