@@ -107,13 +107,16 @@ export default function Storefront() {
 
   return (
     <div className="storefront">
-      <header className="storefront-header">
+      <header className="storefront-header storefront-header--shop">
         <a className="storefront-brand" href="/">E-store</a>
         <nav className="storefront-nav" aria-label="Store navigation">
-          <a className="storefront-cart-link" href="#cart">Cart <span>{cartCount}</span></a>
-          <a href="/gifts">Gift studio</a>
+          <a href="/#products">Shop</a>
+          <a href="/gifts" aria-current={giftsPage ? 'page' : undefined}>Gift studio</a>
           <a href="/track-order">Track order</a>
         </nav>
+        <a className="storefront-cart-link" href="#cart" aria-label={`Cart, ${cartCount} items`}>
+          Cart <span aria-hidden="true">{cartCount}</span>
+        </a>
       </header>
       <main className="storefront-main">
         {giftsPage ? <>
