@@ -15,6 +15,7 @@ type Order = {
   shipmentCompanyId: number | null; governorate: string | null; wilaya: string | null
 }
 type OrderDetails = {
+  giftMessage: string | null
   customerPhone: string; customerEmail: string; subtotal: number; shippingFee: number; total: number; currencyCode: string
   items: { id: number; productName: string; productSku: string; quantity: number; unitPrice: number }[]
 }
@@ -274,8 +275,9 @@ function ShipmentCard({ order, companies, busy, save }: {
     <p>{[order.customerName, order.governorate, order.wilaya, order.shippingAddress, money(order.total, order.currencyCode)]
       .filter(Boolean).join(' · ')}</p>
     <PackingDetails orderId={order.id} />
+    {order.status === 'AwaitingPayment' && <p>Waiting for payment confirmation.</p>}
     {order.carrier && order.shipmentCompanyId === null && <p>Previous carrier: {order.carrier}</p>}
-    <form onSubmit={event => {
+    {order.status !== 'AwaitingPayment' && order.status !== 'Cancelled' && <form onSubmit={event => {
       event.preventDefault()
       const fields = new FormData(event.currentTarget)
       save(JSON.stringify({ status: fields.get('status'), shipmentCompanyId: Number(fields.get('shipmentCompanyId')) }))
@@ -294,7 +296,7 @@ function ShipmentCard({ order, companies, busy, save }: {
         {order.status !== 'Placed' && <option>Delivered</option>}
       </select></label>
       <button disabled={busy}>Save shipment</button>
-    </form>
+    </form>}
   </article>
 }
 
@@ -325,6 +327,7 @@ function PackingDetails({ orderId }: { orderId: number }) {
       <button type="button" onClick={() => void load()}>Try again</button>
     </div>}
     {order && <>
+      {order.giftMessage && <p><strong>Gift message</strong><br />{order.giftMessage}</p>}
       {order.items.length > 0 ? <div className="admin-packing-table">
         <table aria-label={'Items to pack for order ' + orderId}>
           <thead><tr>
