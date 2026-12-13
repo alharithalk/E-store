@@ -59,7 +59,7 @@ export default function GiftBox({ products, onAdd }: {
           onChange={event => setBudget(event.target.value)} /></label>
       </div>
       <button type="button" disabled={!Number.isFinite(ceiling) || ceiling <= 0} onClick={suggest}>Suggest a box</button>
-      <fieldset className="gift-choices">
+      <fieldset className="gift-choices gift-box-choices">
         <legend>Choose items for your box</legend>
         {products.filter(product => product.inStock || ids.includes(product.id)).map(product =>
           <label key={product.id}>
@@ -68,7 +68,8 @@ export default function GiftBox({ products, onAdd }: {
                 setIds(event.target.checked ? [...ids, product.id] : ids.filter(id => id !== product.id))
                 setMessage('')
               }} />
-            {product.name} <span>{formatProductPrice(product)}{!product.inStock && ' · Out of stock'}</span>
+            <GiftProductPhoto product={product} />
+            {product.name} <span className="gift-product-price">{formatProductPrice(product)}{!product.inStock && ' · Out of stock'}</span>
           </label>
         )}
       </fieldset>
@@ -81,4 +82,12 @@ export default function GiftBox({ products, onAdd }: {
       {message && <p role="status">{message}</p>}
     </section>
   )
+}
+
+function GiftProductPhoto({ product }: { product: Product }) {
+  const url = product.images[0]?.url
+  const [brokenUrl, setBrokenUrl] = useState<string>()
+  return url && url !== brokenUrl
+    ? <img className="gift-product-photo" src={url} alt="" loading="lazy" onError={() => setBrokenUrl(url)} />
+    : <span className="gift-product-photo gift-product-placeholder" aria-hidden="true">No photo</span>
 }
