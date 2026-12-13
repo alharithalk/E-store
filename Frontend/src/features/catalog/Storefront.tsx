@@ -203,27 +203,45 @@ export default function Storefront() {
           <div className="storefront-catalog-header" id="products">
             <h1 className="storefront-section-title">Shop</h1>
           </div>
-          {products.length > 0 && <>
-            <div className="catalog-categories" role="group" aria-label="Categories">
-              <button type="button" aria-pressed={!currentCategory} onClick={() => setCategoryId('')}>All products</button>
-              {categories.map(category => <button type="button" key={category.id}
-                aria-pressed={currentCategory?.id === category.id} onClick={() => setCategoryId(String(category.id))}>
-                {category.name}
-              </button>)}
-            </div>
-            <div className="catalog-filters">
-              <label><input type="checkbox" checked={inStockOnly} onChange={event => setInStockOnly(event.target.checked)} /> In stock only</label>
-              <label>Max price (OMR)<input type="number" min={0} step="0.001" value={maxPrice}
-                onChange={event => setMaxPrice(event.target.value)} /></label>
-              <label>Sort by<select value={sort} onChange={event => setSort(event.target.value)}>
-                <option value="">Name</option>
-                <option value="price-asc">Price: low to high</option>
-                <option value="price-desc">Price: high to low</option>
-              </select></label>
-              <button type="button" onClick={clearFilters} disabled={!search && !currentCategory && !inStockOnly && !maxPrice && !sort}>Clear filters</button>
-            </div>
-            <p className="catalog-result-count" aria-live="polite">{visibleProducts.length} {visibleProducts.length === 1 ? 'product' : 'products'}</p>
-          </>}
+          {products.length > 0 && <div className="catalog-layout">
+            <aside className="catalog-sidebar" aria-label="Catalog filters">
+              <h2>Categories</h2>
+              <div className="catalog-categories" role="group" aria-label="Categories">
+                <button type="button" aria-pressed={!currentCategory} onClick={() => setCategoryId('')}>All products</button>
+                {categories.map(category => <button type="button" key={category.id}
+                  aria-pressed={currentCategory?.id === category.id} onClick={() => setCategoryId(String(category.id))}>
+                  {category.name}
+                </button>)}
+              </div>
+              <details open className="catalog-filter-panel">
+                <summary>Filters</summary>
+                <div className="catalog-filters">
+                  <label><input type="checkbox" checked={inStockOnly} onChange={event => setInStockOnly(event.target.checked)} /> In stock only</label>
+                  <label>Max price (OMR)<input type="number" min={0} step="0.001" value={maxPrice}
+                    onChange={event => setMaxPrice(event.target.value)} /></label>
+                  <button type="button" onClick={clearFilters} disabled={!search && !currentCategory && !inStockOnly && !maxPrice && !sort}>Reset search and filters</button>
+                </div>
+              </details>
+            </aside>
+            <section className="catalog-results" aria-label="Product results">
+              <div className="catalog-results-bar">
+                <p className="catalog-result-count" aria-live="polite">
+                  {visibleProducts.length} {visibleProducts.length === 1 ? 'product' : 'products'}
+                </p>
+                <label>Sort by<select value={sort} onChange={event => setSort(event.target.value)}>
+                  <option value="">Name</option>
+                  <option value="price-asc">Price: low to high</option>
+                  <option value="price-desc">Price: high to low</option>
+                </select></label>
+              </div>
+              {visibleProducts.length === 0 ? <p className="storefront-notice">No products match your search and filters.</p>
+                : <ul className="storefront-grid" aria-label="Products">
+                    {visibleProducts.map(product => <ProductCard key={product.id} product={product}
+                      disabled={checkoutPending || (!cart[product.id] && Object.keys(cart).length >= 50)}
+                      quantity={cart[product.id] ?? 0} onAdd={() => addToCart(product.id, 1, product.stockQuantity)} />)}
+                  </ul>}
+            </section>
+          </div>}
           {catalog.status === 'loading' && <p role="status">Loading products…</p>}
           {catalog.status === 'error' && (
             <div className="storefront-notice" role="alert">
@@ -234,14 +252,8 @@ export default function Storefront() {
               }}>Try again</button>
             </div>
           )}
-          {catalog.status === 'ready' && (catalog.products.length === 0
-            ? <p className="storefront-notice">No products are available right now.</p>
-            : visibleProducts.length === 0 ? <p className="storefront-notice">No products match your search and filters.</p>
-            : <ul className="storefront-grid" aria-label="Products">
-                {visibleProducts.map(product => <ProductCard key={product.id} product={product}
-                  disabled={checkoutPending || (!cart[product.id] && Object.keys(cart).length >= 50)}
-                  quantity={cart[product.id] ?? 0} onAdd={() => addToCart(product.id, 1, product.stockQuantity)} />)}
-              </ul>)}
+          {catalog.status === 'ready' && products.length === 0 &&
+            <p className="storefront-notice">No products are available right now.</p>}
         </>}
         {checkoutPage && catalog.status === 'loading' && <p role="status">Loading your cart…</p>}
         {checkoutPage && catalog.status === 'error' && <div className="storefront-notice" role="alert">

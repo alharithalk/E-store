@@ -245,14 +245,19 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
               }}>Try again</button>
             </div>}
             {!delivery && !deliveryError && <p role="status">Loading delivery options…</p>}
-            <h3 className="checkout-section-heading">Payment</h3>
-            <label className="checkout-payment-method">Payment method
-              <select required value={paymentMethod} disabled={pending} onChange={event => setPaymentMethod(event.target.value)}>
-                <option value="" disabled>Choose a payment method</option>
-                <option value="cod">Cash on delivery</option>
-                <option value="online" disabled={!canPayOnline}>Online payment · Thawani sandbox</option>
-              </select>
-            </label>
+            <fieldset className="checkout-payment-options" disabled={pending}>
+              <legend>Payment method</legend>
+              <label className="checkout-payment-option">
+                <input name="paymentMethod" type="radio" value="cod" required
+                  checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} />
+                Cash on delivery
+              </label>
+              <label className="checkout-payment-option">
+                <input name="paymentMethod" type="radio" value="online" disabled={!canPayOnline}
+                  checked={paymentMethod === 'online'} onChange={() => setPaymentMethod('online')} />
+                Online payment · Thawani sandbox
+              </label>
+            </fieldset>
             {delivery && !delivery.onlinePaymentAvailable && <p>Online payment is unavailable. Choose cash on delivery to continue.</p>}
             {unavailable && <p>Remove unavailable products to continue.</p>}
             {error && <p role="alert">{error}</p>}

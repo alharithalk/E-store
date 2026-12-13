@@ -33,7 +33,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 }
 :where(.storefront, .admin) :where(button, .storefront-action):hover:not(:disabled) { background: var(--accent-hover); }
 :where(.storefront, .admin) button:disabled { opacity: .55; cursor: default; }
-:where(.storefront, .admin) :where(input:not([type=checkbox]), select, textarea) {
+:where(.storefront, .admin) :where(input:not([type=checkbox], [type=radio]), select, textarea) {
   display: block;
   width: 100%;
   min-width: 0;
