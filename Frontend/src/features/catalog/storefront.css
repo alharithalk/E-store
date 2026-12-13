@@ -54,8 +54,8 @@
 .storefront-card button { margin-top: 1rem; align-self: stretch; }
 .storefront-notice { padding: 1rem; background: var(--tint); border-radius: .65rem; }
 .storefront-notice p { margin: 0 0 .6rem; }
-.storefront-checkout { margin-top: clamp(2rem, 5vw, 4rem); scroll-margin: 1rem; }
-.storefront-checkout > h2 { margin: 0 0 .85rem; font-size: clamp(1.5rem, 3vw, 2.1rem); letter-spacing: -.035em; }
+.storefront-checkout { scroll-margin: 1rem; }
+.storefront-checkout > h1 { margin: 0 0 .85rem; font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.06em; }
 .storefront-checkout > p { margin: 0; color: var(--muted); }
 .storefront-checkout-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.85rem, 2vw, 1.5rem); align-items: start; }
 .storefront-summary, .storefront-form, .storefront-receipt {
@@ -75,6 +75,8 @@
 .storefront-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: .8rem; }
 .storefront-form label { display: grid; gap: .3rem; font-weight: 650; }
 .storefront-form > button { width: 100%; }
+.storefront-form .checkout-section-heading { margin-top: 1.35rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+@media (min-width: 46.01rem) { .storefront-summary { position: sticky; top: 1rem; } }
 .storefront-form [role=alert] { color: #8e1a22; }
 .storefront-receipt { background: var(--tint); margin-bottom: 1rem; }
 .storefront-receipt p { margin: 0; }

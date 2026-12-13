@@ -152,7 +152,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
 
   return (
     <section id="cart" className="storefront-checkout" tabIndex={-1} aria-labelledby="cart-title">
-      <h2 id="cart-title">Your cart</h2>
+      <h1 id="cart-title">{lines.length ? 'Checkout' : 'Your cart'}</h1>
       {receipt && (
         <div className="storefront-receipt" role="status">
           <h3>Order #{receipt.orderNumber} {receipt.status === 'AwaitingPayment' ? 'awaiting payment'
@@ -164,7 +164,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
           <p><a href={trackingUrl(receipt.trackingToken)}>Open your private tracking link</a></p>
         </div>
       )}
-      {!lines.length && !receipt && <p>Your cart is empty.</p>}
+      {!lines.length && !receipt && <p>Your cart is empty. <a href="/#products">Browse products</a></p>}
       {lines.length > 0 && (
         <div className="storefront-checkout-grid">
           <div className="storefront-summary">
@@ -221,6 +221,9 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
                 <textarea name="address" autoComplete="street-address" maxLength={500} required
                   placeholder="Street, building number, and any delivery instructions" />
               </label>
+            </fieldset>
+            <h3 className="checkout-section-heading">Shipping</h3>
+            <fieldset disabled={pending}>
               <label>Shipment company
                 <select value={companyId} required onChange={event => setCompanyId(event.target.value)}>
                   <option value="">Select a company</option>
@@ -242,6 +245,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
               }}>Try again</button>
             </div>}
             {!delivery && !deliveryError && <p role="status">Loading delivery options…</p>}
+            <h3 className="checkout-section-heading">Payment</h3>
             <label className="checkout-payment-method">Payment method
               <select required value={paymentMethod} disabled={pending} onChange={event => setPaymentMethod(event.target.value)}>
                 <option value="" disabled>Choose a payment method</option>
@@ -252,7 +256,9 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
             {delivery && !delivery.onlinePaymentAvailable && <p>Thawani sandbox is unavailable until the store configures it.</p>}
             {unavailable && <p>Remove unavailable products to continue.</p>}
             {error && <p role="alert">{error}</p>}
-            <button type="submit" disabled={pending || unavailable || exceedsStock || !company || !governorate || !wilaya || deliveryError || !paymentMethod || (paymentMethod === 'online' && !canPayOnline)}>{pending ? 'Placing order…' : 'Place order'}</button>
+            <button type="submit" disabled={pending || unavailable || exceedsStock || !company || !governorate || !wilaya || deliveryError || !paymentMethod || (paymentMethod === 'online' && !canPayOnline)}>
+              {pending ? 'Placing order…' : paymentMethod === 'online' ? 'Continue to Thawani' : 'Place order'}
+            </button>
           </form>
         </div>
       )}
