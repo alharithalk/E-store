@@ -20,12 +20,12 @@ export default function GiftFinder({ products }: { products: Product[] }) {
 
   return (
     <section className="gift-card" aria-labelledby="gift-finder">
-      <h2 id="gift-finder">Find my gift</h2>
+      <h2 id="gift-finder">Find a gift</h2>
       <form onSubmit={event => {
         event.preventDefault()
         setAnswers({ interest, occasion, budget: Number(budget) })
       }}>
-        <label>What do they like?<select value={interest} onChange={event => setInterest(event.target.value)}>
+        <label>Recipient’s interests<select value={interest} onChange={event => setInterest(event.target.value)}>
           {interests.map(item => <option key={item}>{item}</option>)}
         </select></label>
         <label>Occasion<select value={occasion} onChange={event =>

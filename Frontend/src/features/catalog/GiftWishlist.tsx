@@ -17,7 +17,7 @@ export default function GiftWishlist({ products }: { products: Product[] }) {
 
   return (
     <section className="gift-card" aria-labelledby="gift-wishlist">
-      <h2 id="gift-wishlist">{editing ? 'Send a hint' : 'Shared wishlist'}</h2>
+      <h2 id="gift-wishlist">{editing ? 'Create a wishlist' : 'Shared wishlist'}</h2>
       {editing ? <>
         <fieldset className="gift-choices">
           <legend>Choose up to 50 products to share</legend>

@@ -13,10 +13,17 @@ type CatalogState =
   | { status: 'error' }
   | { status: 'ready'; products: Product[] }
 
+const giftTools = [
+  { id: 'box', label: 'Build a gift box', description: 'Combine several products and add a personal message.' },
+  { id: 'finder', label: 'Find a gift', description: 'Get ideas based on their interests, the occasion, and your budget.' },
+  { id: 'wishlist', label: 'Create a wishlist', description: 'Choose what you’d like to receive and share a link.' },
+] as const
+
 export default function Storefront() {
   const [catalog, setCatalog] = useState<CatalogState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [categoryId, setCategoryId] = useState('')
+  const [giftTool, setGiftTool] = useState<(typeof giftTools)[number]['id']>('box')
   const [cart, setCart] = useState(loadCart)
   const [checkoutPending, setCheckoutPending] = useState(false)
   const [giftMessage, setGiftMessage] = useState(() => {
@@ -26,6 +33,7 @@ export default function Storefront() {
   const giftsPage = /^\/gifts\/?$/.test(window.location.pathname)
   const [sharedGiftList, setSharedGiftList] = useState(() =>
     window.location.hash.startsWith('#list=') ? window.location.hash : '')
+  const activeGiftTool = sharedGiftList && giftTool === 'wishlist' ? 'box' : giftTool
   const productId = /^\/products\/([1-9]\d*)\/?$/.exec(window.location.pathname)?.[1]
   const cartCount = Object.values(cart).reduce((count, quantity) => count + quantity, 0)
   const products = catalog.status === 'ready' ? catalog.products : []
@@ -120,7 +128,10 @@ export default function Storefront() {
       </header>
       <main className="storefront-main">
         {giftsPage ? <>
-          <h1 className="gift-title">Gift studio</h1>
+          <header className="gift-intro">
+            <h1 className="gift-title">{sharedGiftList ? 'A wishlist was shared with you' : 'Gift Studio'}</h1>
+            <p>{sharedGiftList ? 'Open a product to see its details.' : 'Choose how you’d like to give or share a gift.'}</p>
+          </header>
           {catalog.status === 'loading' && <p role="status">Loading gifts…</p>}
           {catalog.status === 'error' && <div className="storefront-notice" role="alert">
             <p>Gifts couldn’t load.</p>
@@ -131,12 +142,26 @@ export default function Storefront() {
           </div>}
           {catalog.status === 'ready' && <>
             {sharedGiftList && <GiftWishlist key={sharedGiftList} products={products} />}
-            <GiftScene products={products} />
-            <div className="gift-grid">
-              <GiftBox products={products} onAdd={addGiftBox} />
-              <GiftFinder products={products} />
-              {!sharedGiftList && <GiftWishlist products={products} />}
+            <div className="gift-workspace">
+              <div className="gift-tool-picker" role="group" aria-label="Gift tools">
+                {giftTools.filter(tool => !sharedGiftList || tool.id !== 'wishlist').map(tool =>
+                  <button type="button" key={tool.id} aria-pressed={activeGiftTool === tool.id}
+                    aria-controls={`gift-tool-${tool.id}`} onClick={() => setGiftTool(tool.id)}>
+                    <strong>{tool.label}</strong>
+                    <span>{tool.description}</span>
+                  </button>)}
+              </div>
+              <div className="gift-tool-panels">
+                <div id="gift-tool-box" hidden={activeGiftTool !== 'box'}>
+                  <GiftBox products={products} onAdd={addGiftBox} />
+                </div>
+                <div id="gift-tool-finder" hidden={giftTool !== 'finder'}><GiftFinder products={products} /></div>
+                {!sharedGiftList && <div id="gift-tool-wishlist" hidden={giftTool !== 'wishlist'}>
+                  <GiftWishlist products={products} />
+                </div>}
+              </div>
             </div>
+            <GiftScene products={products} />
           </>}
         </> : productId ? (
           <ProductDetails id={productId} refresh={attempt} cartQuantity={cart[Number(productId)] ?? 0}

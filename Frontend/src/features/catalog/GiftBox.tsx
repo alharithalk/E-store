@@ -50,7 +50,7 @@ export default function GiftBox({ products, onAdd }: {
 
   return (
     <section className="gift-card" aria-labelledby="gift-box">
-      <h2 id="gift-box">Build a Gift Box</h2>
+      <h2 id="gift-box">Build a gift box</h2>
       <div className="gift-fields">
         <label>Occasion<select value={occasion} onChange={event => setOccasion(Number(event.target.value))}>
           {occasions.map((item, index) => <option key={item.name} value={index}>{item.name}</option>)}
@@ -60,7 +60,7 @@ export default function GiftBox({ products, onAdd }: {
       </div>
       <button type="button" disabled={!Number.isFinite(ceiling) || ceiling <= 0} onClick={suggest}>Suggest a box</button>
       <fieldset className="gift-choices">
-        <legend>Choose products</legend>
+        <legend>Choose items for your box</legend>
         {products.filter(product => product.inStock || ids.includes(product.id)).map(product =>
           <label key={product.id}>
             <input type="checkbox" checked={ids.includes(product.id)} disabled={!product.inStock && !ids.includes(product.id)}
