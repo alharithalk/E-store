@@ -188,6 +188,22 @@
 }
 .gift-card .gift-product-placeholder { display: grid; place-items: center; font-size: .65rem; color: var(--muted); text-align: center; }
 .gift-product-price { max-width: 12ch; }
+.gift-box-preview {
+  margin-top: 1rem;
+  padding: .9rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--soft);
+}
+.gift-box-preview h3 { margin: 0 0 .55rem; }
+.gift-box-preview ul { display: grid; gap: .45rem; padding: 0; margin: 0 0 .7rem; list-style: none; }
+.gift-box-preview li {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  gap: .5rem;
+  align-items: center;
+}
+.gift-box-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem .75rem; border-top: 1px solid var(--line); padding-top: .6rem; }
 .gift-results { list-style: none; padding: 0; }
 .gift-results li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
 .gift-scene { position: relative; width: min(100%, 47rem); margin-inline: auto; }

@@ -20,8 +20,9 @@ export default function GiftBox({ products, onAdd }: {
   const [ids, setIds] = useState<number[]>([])
   const [note, setNote] = useState('')
   const [message, setMessage] = useState('')
-  const total = products.filter(product => ids.includes(product.id))
-    .reduce((sum, product) => sum + Math.round(product.price * 1000), 0)
+  const selectedProducts = products.filter(product => ids.includes(product.id))
+  const total = selectedProducts.reduce((sum, product) => sum + Math.round(product.price * 1000), 0)
+  const unavailable = selectedProducts.length !== ids.length || selectedProducts.some(product => !product.inStock)
   const ceiling = Math.round(Number(budget) * 1000)
 
   function suggest() {
@@ -75,9 +76,23 @@ export default function GiftBox({ products, onAdd }: {
       </fieldset>
       <label>Gift message (optional)<textarea value={note} maxLength={300}
         onChange={event => setNote(event.target.value)} /></label>
-      <p><strong>{giftMoney.format(total / 1000)}</strong> before delivery</p>
+      <section className="gift-box-preview" aria-labelledby="gift-box-preview">
+        <h3 id="gift-box-preview">Your gift box</h3>
+        {selectedProducts.length ? <ul>
+          {selectedProducts.map(product => <li key={product.id}>
+            <GiftProductPhoto product={product} />
+            <span>{product.name}{!product.inStock && ' · Out of stock'}</span>
+            <span>{formatProductPrice(product)}</span>
+          </li>)}
+        </ul> : <p>Choose items or select Suggest a box to see your gift here.</p>}
+        <div className="gift-box-total" aria-live="polite">
+          <span>Total before delivery</span>
+          <strong>{giftMoney.format(total / 1000)}</strong>
+        </div>
+      </section>
+      {unavailable && <p role="status">Some selected items are unavailable. Review your choices or suggest a new box.</p>}
       {total > ceiling && <p role="status">This box is over budget.</p>}
-      <button type="button" disabled={!ids.length || total > ceiling}
+      <button type="button" disabled={!ids.length || unavailable || total > ceiling}
         onClick={() => setMessage(onAdd(ids, note.trim()))}>Add box to cart</button>
       {message && <p role="status">{message}</p>}
     </section>
