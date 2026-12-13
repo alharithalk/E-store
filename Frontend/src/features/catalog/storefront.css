@@ -206,8 +206,3 @@
 .gift-box-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem .75rem; border-top: 1px solid var(--line); padding-top: .6rem; }
 .gift-results { list-style: none; padding: 0; }
 .gift-results li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
-.gift-scene { position: relative; width: min(100%, 47rem); margin-inline: auto; }
-.gift-scene img { display: block; width: 100%; border-radius: .85rem; }
-.gift-spot { position: absolute; transform: translate(-50%, -50%); padding: .45rem .65rem; border-radius: 2rem; color: white; background: var(--accent-hover); font-size: clamp(.75rem, 2vw, 1rem); font-weight: 650; box-shadow: var(--shadow); }
-.gift-spot-mug { top: 48%; left: 24%; }
-.gift-spot-notebook { top: 66%; left: 70%; }

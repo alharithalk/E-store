@@ -4,7 +4,6 @@ import ProductDetails, { formatProductPrice } from './ProductDetails'
 import type { Product } from './ProductDetails'
 import GiftBox from './GiftBox'
 import GiftFinder from './GiftFinder'
-import GiftScene from './GiftScene'
 import GiftWishlist from './GiftWishlist'
 import './storefront.css'
 
@@ -161,7 +160,6 @@ export default function Storefront() {
                 </div>}
               </div>
             </div>
-            <GiftScene products={products} />
           </>}
         </> : productId ? (
           <ProductDetails id={productId} refresh={attempt} cartQuantity={cart[Number(productId)] ?? 0}

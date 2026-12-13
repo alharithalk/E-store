@@ -74,7 +74,7 @@ Open http://localhost:5173, add products to the cart, and enter delivery details
 Run `docker compose run --build --rm api --migrate --seed-demo` to load the sample catalog and photos. The catalog includes Clothing (`clo`), Home & Living (`hom`), Kitchen (`kit`), Stationery (`sta`), Tech (`tec`), and Accessories (`acc`). New products get the next SKU for their category, such as `clo-001`. An existing product keeps its assigned SKU if you move it to another category.
 ## Gift studio
 
-Open http://localhost:5173/gifts to build a gift box, browse gift suggestions, shop the mug and notebook in the hero photo, or copy a shareable wishlist. A gift message added with a box appears in checkout and in the admin packing details. Wishlist links use the current store address and contain product IDs only.
+Open http://localhost:5173/gifts to build a gift box, browse gift suggestions, or copy a shareable wishlist. A gift message added with a box appears in checkout and in the admin packing details. Wishlist links use the current store address and contain product IDs only.
 
 ## Thawani sandbox
 
