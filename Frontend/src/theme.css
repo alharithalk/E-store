@@ -1,24 +1,24 @@
 :root {
   font-family: Inter, "Segoe UI", system-ui, sans-serif;
-  color: #182a23;
-  background: #f4f6f0;
-  --page: #f4f6f0;
+  color: #22262d;
+  background: #f8f7f4;
+  --page: #f8f7f4;
   --paper: #fff;
-  --ink: #182a23;
-  --muted: #52645b;
-  --line: #dae2d7;
-  --accent: #215840;
-  --accent-hover: #163e2c;
-  --tint: #e6f0e5;
-  --soft: #f0f4ee;
-  --radius: 1.1rem;
-  --shadow: 0 12px 32px rgb(24 42 35 / 7%);
+  --ink: #22262d;
+  --muted: #555d69;
+  --line: #deddd8;
+  --accent: #244789;
+  --accent-hover: #182f5e;
+  --tint: #e7eefb;
+  --soft: #f3f2ed;
+  --radius: .75rem;
+  --shadow: 0 8px 22px rgb(34 38 45 / 5%);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, input, select, textarea { font: inherit; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: 3px solid #448d6b; outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 a { color: var(--accent); text-underline-offset: .2em; }
 :where(.storefront, .admin) :where(button, input, textarea, select, .storefront-action) { min-height: 2.75rem; }
 :where(.storefront, .admin) :where(button, .storefront-action) {
@@ -39,7 +39,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
   min-width: 0;
   background: white;
   color: var(--ink);
-  border: 1px solid #aebdb1;
+  border: 1px solid #a9adb6;
   border-radius: .55rem;
   padding: .55rem .7rem;
 }

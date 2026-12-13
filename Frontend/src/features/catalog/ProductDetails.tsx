@@ -130,7 +130,7 @@ function ProductView({ product, cartQuantity, disabled, onAdd }: {
           <button type="submit" disabled={disabled || !canAdd}>Add to cart</button>
         </form>
         {cartQuantity > 0 && <p className="product-cart-feedback" role="status">
-          {cartQuantity} in your cart. <a href="#cart">View cart</a>
+          {cartQuantity} in your cart. <a href="/checkout">View cart</a>
         </p>}
       </div>
     </article>

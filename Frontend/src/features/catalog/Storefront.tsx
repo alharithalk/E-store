@@ -22,6 +22,10 @@ export default function Storefront() {
   const [catalog, setCatalog] = useState<CatalogState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [categoryId, setCategoryId] = useState('')
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '')
+  const [inStockOnly, setInStockOnly] = useState(false)
+  const [maxPrice, setMaxPrice] = useState('')
+  const [sort, setSort] = useState('')
   const [giftTool, setGiftTool] = useState<(typeof giftTools)[number]['id']>('box')
   const [cart, setCart] = useState(loadCart)
   const [checkoutPending, setCheckoutPending] = useState(false)
@@ -34,6 +38,8 @@ export default function Storefront() {
     window.location.hash.startsWith('#list=') ? window.location.hash : '')
   const activeGiftTool = sharedGiftList && giftTool === 'wishlist' ? 'box' : giftTool
   const productId = /^\/products\/([1-9]\d*)\/?$/.exec(window.location.pathname)?.[1]
+  const checkoutPage = /^\/checkout\/?$/.test(window.location.pathname)
+  const catalogPage = !giftsPage && !productId && !checkoutPage
   const cartCount = Object.values(cart).reduce((count, quantity) => count + quantity, 0)
   const products = catalog.status === 'ready' ? catalog.products : []
 
@@ -110,18 +116,47 @@ export default function Storefront() {
   const categories = Array.from(new Map(products.map(product => [product.category.id, product.category])).values())
     .sort((a, b) => a.name.localeCompare(b.name))
   const currentCategory = categories.find(category => String(category.id) === categoryId)
-  const visibleProducts = currentCategory ? products.filter(product => product.category.id === currentCategory.id) : products
+  const terms = search.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean)
+  const visibleProducts = products.filter(product => {
+    const searchable = `${product.name} ${product.category.name}`.toLocaleLowerCase()
+    return terms.every(term => searchable.includes(term)) &&
+      (!currentCategory || product.category.id === currentCategory.id) &&
+      (!inStockOnly || product.inStock) && (!maxPrice || product.price <= Number(maxPrice))
+  })
+  if (sort) visibleProducts.sort((a, b) => (sort === 'price-asc' ? a.price - b.price : b.price - a.price))
+
+  function clearFilters() {
+    setSearch('')
+    setCategoryId('')
+    setInStockOnly(false)
+    setMaxPrice('')
+    setSort('')
+    if (window.location.search) window.history.replaceState(null, '', window.location.pathname + window.location.hash)
+  }
 
   return (
     <div className="storefront">
       <header className="storefront-header storefront-header--shop">
         <a className="storefront-brand" href="/">E-store</a>
+        <form className="storefront-search" action="/" role="search" onSubmit={event => {
+          if (!catalogPage) return
+          event.preventDefault()
+          const url = new URL(window.location.href)
+          if (search.trim()) url.searchParams.set('q', search.trim())
+          else url.searchParams.delete('q')
+          window.history.replaceState(null, '', url)
+        }}>
+          <input aria-label="Search products" name="q" type="search" placeholder="Search products or categories"
+            maxLength={120} value={search} onChange={event => setSearch(event.target.value)} />
+          <button type="submit">Search</button>
+        </form>
         <nav className="storefront-nav" aria-label="Store navigation">
           <a href="/#products">Shop</a>
           <a href="/gifts" aria-current={giftsPage ? 'page' : undefined}>Gift studio</a>
           <a href="/track-order">Track order</a>
         </nav>
-        <a className="storefront-cart-link" href="#cart" aria-label={`Cart, ${cartCount} items`}>
+        <a className="storefront-cart-link" href="/checkout" aria-current={checkoutPage ? 'page' : undefined}
+          aria-label={`Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}>
           Cart <span aria-hidden="true">{cartCount}</span>
         </a>
       </header>
@@ -165,27 +200,31 @@ export default function Storefront() {
           <ProductDetails id={productId} refresh={attempt} cartQuantity={cart[Number(productId)] ?? 0}
             disabled={checkoutPending || (!cart[Number(productId)] && Object.keys(cart).length >= 50)}
             onAdd={addToCart} />
-        ) : <>
-          <div className="storefront-intro">
-            <div className="storefront-intro-copy">
-              <h1>Shop the catalog</h1>
-              <p>Browse products, see what’s in stock, and check prices in OMR.</p>
-              <a className="storefront-action" href="#products">Browse products</a>
-            </div>
-            <img className="storefront-hero-image" src="/store-hero.jpg" alt="" fetchPriority="high" />
-          </div>
+        ) : catalogPage && <>
           <div className="storefront-catalog-header" id="products">
-            <h2 className="storefront-section-title">Products</h2>
-            {categories.length > 1 && (
-              <label className="storefront-category-filter">
-                Category
-                <select value={currentCategory?.id ?? ''} onChange={event => setCategoryId(event.target.value)}>
-                  <option value="">All categories</option>
-                  {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
-                </select>
-              </label>
-            )}
+            <h1 className="storefront-section-title">Shop the catalog</h1>
           </div>
+          {products.length > 0 && <>
+            <div className="catalog-categories" role="group" aria-label="Categories">
+              <button type="button" aria-pressed={!currentCategory} onClick={() => setCategoryId('')}>All products</button>
+              {categories.map(category => <button type="button" key={category.id}
+                aria-pressed={currentCategory?.id === category.id} onClick={() => setCategoryId(String(category.id))}>
+                {category.name}
+              </button>)}
+            </div>
+            <div className="catalog-filters">
+              <label><input type="checkbox" checked={inStockOnly} onChange={event => setInStockOnly(event.target.checked)} /> In stock only</label>
+              <label>Max price (OMR)<input type="number" min={0} step="0.001" value={maxPrice}
+                onChange={event => setMaxPrice(event.target.value)} /></label>
+              <label>Sort by<select value={sort} onChange={event => setSort(event.target.value)}>
+                <option value="">Name</option>
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
+              </select></label>
+              <button type="button" onClick={clearFilters} disabled={!search && !currentCategory && !inStockOnly && !maxPrice && !sort}>Clear filters</button>
+            </div>
+            <p className="catalog-result-count" aria-live="polite">{visibleProducts.length} {visibleProducts.length === 1 ? 'product' : 'products'}</p>
+          </>}
           {catalog.status === 'loading' && <p role="status">Loading products…</p>}
           {catalog.status === 'error' && (
             <div className="storefront-notice" role="alert">
@@ -198,13 +237,21 @@ export default function Storefront() {
           )}
           {catalog.status === 'ready' && (catalog.products.length === 0
             ? <p className="storefront-notice">No products are available right now.</p>
+            : visibleProducts.length === 0 ? <p className="storefront-notice">No products match your search and filters.</p>
             : <ul className="storefront-grid" aria-label="Products">
                 {visibleProducts.map(product => <ProductCard key={product.id} product={product}
                   disabled={checkoutPending || (!cart[product.id] && Object.keys(cart).length >= 50)}
                   quantity={cart[product.id] ?? 0} onAdd={() => addToCart(product.id, 1, product.stockQuantity)} />)}
               </ul>)}
         </>}
-        {catalog.status === 'ready' && (
+        {checkoutPage && catalog.status === 'loading' && <p role="status">Loading your cart…</p>}
+        {checkoutPage && catalog.status === 'error' && <div className="storefront-notice" role="alert">
+          <p>Couldn’t load your cart.</p><button type="button" onClick={() => {
+            setCatalog({ status: 'loading' })
+            setAttempt(value => value + 1)
+          }}>Try again</button>
+        </div>}
+        {checkoutPage && catalog.status === 'ready' && (
           <Checkout cart={cart} products={catalog.products} onQuantity={changeQuantity}
             giftMessage={giftMessage} onGiftMessage={setGiftMessage}
             onPlaced={() => { setCart({}); setGiftMessage(''); setAttempt(value => value + 1) }}
@@ -226,7 +273,7 @@ function ProductCard({ product, quantity, onAdd, disabled }: { product: Product;
       <a className="storefront-photo-link" href={productUrl} tabIndex={-1} aria-hidden="true">
       <div className="storefront-photo">
         {image && failedImage !== image.url
-          ? <img src={image.url} alt={image.altText?.trim() || product.name}
+          ? <img src={image.url} alt={image.altText?.trim() || product.name} loading="lazy"
               onError={() => setFailedImage(image.url)} />
           : <span>Photo unavailable</span>}
       </div>
