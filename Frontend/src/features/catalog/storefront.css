@@ -40,11 +40,11 @@
 }
 .storefront-card {
   display: grid; grid-template-rows: auto 1fr; overflow: hidden;
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper);
 }
 .storefront-photo { display: grid; place-items: center; aspect-ratio: 4 / 3; background: var(--soft); color: var(--muted); overflow: hidden; }
-.storefront-photo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
-.storefront-product { padding: clamp(1rem, 2.8vw, 1.65rem); display: flex; flex-direction: column; }
+.storefront-photo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.storefront-product { padding: clamp(.75rem, 2vw, 1.15rem); display: flex; flex-direction: column; }
 .storefront-category { margin: 0; color: var(--muted); font-size: .85rem; }
 .storefront-product h3 { margin: .25rem 0 1rem; font-size: 1.2rem; line-height: 1.2; letter-spacing: -.025em; }
 .storefront-product-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: auto; }
@@ -52,6 +52,11 @@
 .storefront-stock { background: #f5ebdf; color: #664626; padding: .18rem .55rem; border-radius: 1rem; font-size: .8rem; }
 .storefront-stock[data-available=true] { background: var(--tint); color: var(--accent-hover); }
 .storefront-card button { margin-top: 1rem; align-self: stretch; }
+@media (max-width: 34rem) {
+  .storefront-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .storefront-product h3 { font-size: 1rem; overflow-wrap: anywhere; }
+  .storefront-card button { padding-inline: .4rem; }
+}
 .storefront-notice { padding: 1rem; background: var(--tint); border-radius: .65rem; }
 .storefront-notice p { margin: 0 0 .6rem; }
 .storefront-checkout { scroll-margin: 1rem; }
@@ -132,13 +137,11 @@
 @media (max-width: 28rem) { .storefront-address-selects { grid-template-columns: 1fr; } }
 
 .gift-intro {
-  padding: clamp(1.5rem, 4vw, 3.25rem);
   margin-bottom: 1.5rem;
-  background: var(--tint);
-  border-radius: var(--radius);
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
 }
-.gift-title { font: 500 clamp(2.35rem, 5vw, 4.15rem)/1.05 Georgia, serif; letter-spacing: -.045em; margin: 0; }
-.gift-intro p { margin: .65rem 0 0; color: var(--muted); }
+.gift-title { font-size: clamp(2rem, 5vw, 3.5rem); letter-spacing: -.06em; line-height: 1.05; margin: 0; }
 .gift-workspace { display: grid; gap: 1rem; align-items: start; }
 .gift-tool-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .55rem; }
 .gift-builder-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; }

@@ -164,7 +164,6 @@ export default function Storefront() {
         {giftsPage ? <>
           <header className="gift-intro">
             <h1 className="gift-title">{sharedGiftList ? 'A wishlist was shared with you' : 'Gift Studio'}</h1>
-            <p>{sharedGiftList ? 'Open a product to see its details.' : 'Choose how you’d like to give or share a gift.'}</p>
           </header>
           {catalog.status === 'loading' && <p role="status">Loading gifts…</p>}
           {catalog.status === 'error' && <div className="storefront-notice" role="alert">
@@ -202,7 +201,7 @@ export default function Storefront() {
             onAdd={addToCart} />
         ) : catalogPage && <>
           <div className="storefront-catalog-header" id="products">
-            <h1 className="storefront-section-title">Shop the catalog</h1>
+            <h1 className="storefront-section-title">Shop</h1>
           </div>
           {products.length > 0 && <>
             <div className="catalog-categories" role="group" aria-label="Categories">

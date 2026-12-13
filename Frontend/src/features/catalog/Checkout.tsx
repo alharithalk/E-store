@@ -253,7 +253,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
                 <option value="online" disabled={!canPayOnline}>Online payment · Thawani sandbox</option>
               </select>
             </label>
-            {delivery && !delivery.onlinePaymentAvailable && <p>Thawani sandbox is unavailable until the store configures it.</p>}
+            {delivery && !delivery.onlinePaymentAvailable && <p>Online payment is unavailable. Choose cash on delivery to continue.</p>}
             {unavailable && <p>Remove unavailable products to continue.</p>}
             {error && <p role="alert">{error}</p>}
             <button type="submit" disabled={pending || unavailable || exceedsStock || !company || !governorate || !wilaya || deliveryError || !paymentMethod || (paymentMethod === 'online' && !canPayOnline)}>
