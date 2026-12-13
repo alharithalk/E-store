@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import './admin.css'
@@ -11,7 +11,7 @@ type ProductInput = {
 type Product = ProductInput & { id: number; sku: string; stockQuantity: number; images: { id: number; url: string; altText: string | null }[] }
 type ShipmentCompany = { id: number; name: string; price: number }
 type Order = {
-  id: number; customerName: string; shippingAddress: string; status: string
+  id: number; customerName: string; customerPhone: string; shippingAddress: string; status: string
   carrier: string | null; trackingNumber: string | null; total: number; currencyCode: string
   shipmentCompanyId: number | null; governorate: string | null; wilaya: string | null
   onlinePayment: boolean; createdAtUtc: string
@@ -56,12 +56,22 @@ export default function AdminPanel() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   const [tab, setTab] = useState<Tab>('Dashboard')
   const [shipmentFilter, setShipmentFilter] = useState('all')
+  const [orderSearch, setOrderSearch] = useState('')
+  const [openOrder, setOpenOrder] = useState<number>()
   const [data, setData] = useState<AdminData>()
   const [editing, setEditing] = useState<Product | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const visibleOrders = data?.orders.filter(order => shipmentFilter === 'all' ||
-    order.status === shipmentFilter || (shipmentFilter === 'Delivered' && order.status === 'Fulfilled')) ?? []
+  const query = orderSearch.trim().replace(/^#/, '').toLocaleLowerCase()
+  const phoneQuery = /^[+\d\s()-]+$/.test(query) ? query.replace(/\D/g, '') : ''
+  const visibleOrders = data?.orders.filter(order => {
+    const matchesStatus = shipmentFilter === 'all' || order.status === shipmentFilter ||
+      (shipmentFilter === 'Delivered' && order.status === 'Fulfilled')
+    return matchesStatus && (!query || String(order.id).includes(query) ||
+      order.customerName.toLocaleLowerCase().includes(query) ||
+      order.trackingNumber?.toLocaleLowerCase().includes(query) ||
+      (phoneQuery && order.customerPhone?.replace(/\D/g, '').includes(phoneQuery)))
+  }) ?? []
 
   async function refresh() {
     const [categories, products, orders, dashboard, companies] = await Promise.all([
@@ -265,6 +275,11 @@ export default function AdminPanel() {
           </section>
           <section className="admin-card">
           <h2>Shipments</h2>
+          <div className="admin-orders-filters">
+          <label>Search orders
+            <input type="search" value={orderSearch} placeholder="Order, name, phone, or tracking number"
+              onChange={event => setOrderSearch(event.target.value)} />
+          </label>
           <label>Filter by delivery status
             <select value={shipmentFilter} onChange={event => setShipmentFilter(event.target.value)}>
               <option value="all">All orders</option>
@@ -275,13 +290,32 @@ export default function AdminPanel() {
               <option value="Cancelled">Cancelled</option>
             </select>
           </label>
+          </div>
           {!data.orders.length && <p>No orders yet.</p>}
-          {data.orders.length > 0 && !visibleOrders.length && <p>No orders match this status.</p>}
-          {visibleOrders.map(order => <ShipmentCard key={order.id + order.status} order={order} companies={data.companies} busy={busy}
-            save={body => void perform(async () => {
-              await request('/orders/' + order.id + '/shipment', { method: 'PUT', body })
-              await refresh()
-            })} />)}
+          {data.orders.length > 0 && !visibleOrders.length && <p>No orders match your search and filter.</p>}
+          {visibleOrders.length > 0 && <div className="admin-orders-table"><table aria-label="Orders and shipments">
+            <thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Payment</th>
+              <th scope="col">Delivery</th><th scope="col">Total</th></tr></thead>
+            <tbody>{visibleOrders.map(order => <Fragment key={order.id}>
+              <tr>
+                <th scope="row"><button type="button" aria-expanded={openOrder === order.id}
+                  onClick={() => setOpenOrder(current => current === order.id ? undefined : order.id)}>#{order.id}</button></th>
+                <td>{order.customerName}</td>
+                <td>{paymentLabel(order)}</td>
+                <td><span className="admin-order-status">{order.status === 'Placed' ? 'Waiting for delivery'
+                  : order.status === 'Fulfilled' ? 'Delivered'
+                  : order.status === 'AwaitingPayment' ? 'Awaiting payment' : order.status}</span></td>
+                <td>{money(order.total, order.currencyCode)}</td>
+              </tr>
+              {openOrder === order.id && <tr><td colSpan={5}>
+                <ShipmentCard key={order.status} order={order} companies={data.companies} busy={busy}
+                  save={body => void perform(async () => {
+                    await request('/orders/' + order.id + '/shipment', { method: 'PUT', body })
+                    await refresh()
+                  })} />
+              </td></tr>}
+            </Fragment>)}</tbody>
+          </table></div>}
           </section>
         </div>}
       </>}

@@ -66,3 +66,10 @@
   .admin-print-invoice th, .admin-print-invoice td { padding: .45rem; border-bottom: 1px solid #aaa; }
   .admin-print-invoice tr, .admin-print-invoice dl { break-inside: avoid; }
 }
+.admin-orders-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: .75rem; margin-bottom: .75rem; }
+.admin-orders-table { overflow-x: auto; }
+.admin-orders-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.admin-orders-table > table > :is(thead, tbody) > tr > :is(th, td) { padding: .6rem; border-bottom: 1px solid var(--line); }
+.admin-orders-table > table > thead { background: var(--soft); }
+.admin-orders-table .admin-order-status { margin-left: 0; }
+@media (max-width: 38rem) { .admin-orders-filters { grid-template-columns: minmax(0, 1fr); } }

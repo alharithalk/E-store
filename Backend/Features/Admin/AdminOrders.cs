@@ -13,7 +13,7 @@ internal static class AdminOrders
             db.Orders.OrderByDescending(order => order.CreatedAtUtc).ThenByDescending(order => order.Id)
                 .Select(order => new
                 {
-                    order.Id, order.CustomerName, order.ShippingAddress, order.Governorate, order.Wilaya,
+                    order.Id, order.CustomerName, order.CustomerPhone, order.ShippingAddress, order.Governorate, order.Wilaya,
                     order.Status, order.Carrier, order.ShipmentCompanyId,
                     order.TrackingNumber, order.Total, order.CurrencyCode, order.CreatedAtUtc, order.OnlinePayment
                 }).ToListAsync(ct));
