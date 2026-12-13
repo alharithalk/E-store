@@ -7,8 +7,8 @@ services:
       Thawani__SecretKey: "${THAWANI_SECRET_KEY:-}"
       Thawani__PublishableKey: "${THAWANI_PUBLISHABLE_KEY:-}"
       Thawani__StoreOrigin: "${STORE_PUBLIC_ORIGIN:-http://localhost:5173}"
-      WhatsApp__AccessToken: "${WHATSAPP_ACCESS_TOKEN:-}"
-      WhatsApp__PhoneNumberId: "${WHATSAPP_PHONE_NUMBER_ID:-}"
+      WhatsApp__TwilioAccountSid: "${TWILIO_ACCOUNT_SID:-}"
+      WhatsApp__TwilioAuthToken: "${TWILIO_AUTH_TOKEN:-}"
       WhatsApp__TestRecipient: "${WHATSAPP_TEST_RECIPIENT:-}"
       WhatsApp__TestFromUtc: "${WHATSAPP_TEST_FROM_UTC:-}"
     volumes:

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Store.Api.Data;
 
@@ -31,15 +31,17 @@ internal sealed class WhatsAppInvoiceWorker(IServiceScopeFactory scopes, ILogger
 internal sealed class WhatsAppInvoiceSender(HttpClient client, IConfiguration config, StoreDbContext db,
     ILogger<WhatsAppInvoiceSender> logger)
 {
+    private const string SandboxSender = "whatsapp:+14155238886";
+
     internal async Task SendReadyInvoices(CancellationToken ct)
     {
         var settings = config.GetSection("WhatsApp");
         var recipient = settings["TestRecipient"];
-        var phoneId = settings["PhoneNumberId"];
-        var accessToken = settings["AccessToken"];
+        var accountSid = settings["TwilioAccountSid"];
+        var authToken = settings["TwilioAuthToken"];
         if (recipient is not { Length: >= 8 and <= 15 } || !recipient.All(char.IsAsciiDigit) ||
-            string.IsNullOrEmpty(phoneId) || !phoneId.All(char.IsAsciiDigit) ||
-            string.IsNullOrWhiteSpace(accessToken) ||
+            accountSid is not { Length: 34 } || !accountSid.StartsWith("AC", StringComparison.Ordinal) ||
+            !accountSid.Skip(2).All(char.IsAsciiHexDigit) || string.IsNullOrWhiteSpace(authToken) ||
             !DateTimeOffset.TryParseExact(settings["TestFromUtc"], "yyyy-MM-dd'T'HH:mm:ss'Z'",
                 CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var testFrom))
             return;
@@ -49,7 +51,7 @@ internal sealed class WhatsAppInvoiceSender(HttpClient client, IConfiguration co
             order.WhatsAppInvoiceAttemptedAtUtc == null &&
             (order.Status == "Placed" || order.Status == "Shipped" || order.Status == "Delivered"));
         var orders = await eligible.AsNoTracking().OrderBy(order => order.Id).ToListAsync(ct);
-        foreach (var order in orders.Where(order => OrderTrackingEndpoints.NormalizePhone(order.CustomerPhone) == phone).Take(10))
+        foreach (var order in orders.Where(order => OrderTrackingEndpoints.NormalizePhone(order.CustomerPhone) == phone).Take(1))
         {
             var items = await db.OrderItems.AsNoTracking().Where(item => item.OrderId == order.Id)
                 .OrderBy(item => item.Id).ToListAsync(ct);
@@ -58,23 +60,24 @@ internal sealed class WhatsAppInvoiceSender(HttpClient client, IConfiguration co
             if (await eligible.Where(row => row.Id == order.Id).ExecuteUpdateAsync(setters =>
                 setters.SetProperty(row => row.WhatsAppInvoiceAttemptedAtUtc, DateTimeOffset.UtcNow), ct) == 0) continue;
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"https://graph.facebook.com/v27.0/{phoneId}/messages");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Content = JsonContent.Create(new
+            using var request = new HttpRequestMessage(HttpMethod.Post,
+                $"https://api.twilio.com/2010-04-01/Accounts/{accountSid}/Messages.json");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
+                Convert.ToBase64String(Encoding.UTF8.GetBytes($"{accountSid}:{authToken}")));
+            request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                messaging_product = "whatsapp",
-                to = recipient,
-                type = "text",
-                text = new { body }
+                ["From"] = SandboxSender,
+                ["To"] = $"whatsapp:+{recipient}",
+                ["Body"] = body
             });
             try
             {
                 using var response = await client.SendAsync(request, ct);
                 if (response.IsSuccessStatusCode)
-                    logger.LogInformation("Meta accepted the WhatsApp test invoice for order {OrderId}.", order.Id);
+                    logger.LogInformation("Twilio accepted the WhatsApp test invoice for order {OrderId}.", order.Id);
                 else
-                    logger.LogWarning("Meta rejected the WhatsApp test invoice for order {OrderId} (HTTP {StatusCode}).",
-                        order.Id, (int)response.StatusCode);
+                    logger.LogWarning("Twilio rejected the WhatsApp test invoice for order {OrderId} (HTTP {StatusCode}, code {ErrorCode}).",
+                        order.Id, (int)response.StatusCode, await ReadErrorCode(response, ct));
             }
             catch (Exception error) when (error is HttpRequestException ||
                 error is OperationCanceledException && !ct.IsCancellationRequested)
@@ -84,18 +87,34 @@ internal sealed class WhatsAppInvoiceSender(HttpClient client, IConfiguration co
         }
     }
 
+    private static async Task<int?> ReadErrorCode(HttpResponseMessage response, CancellationToken ct)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            return json.RootElement.ValueKind == JsonValueKind.Object &&
+                json.RootElement.TryGetProperty("code", out var code) &&
+                code.ValueKind == JsonValueKind.Number && code.TryGetInt32(out var value) ? value : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static string BuildMessage(Order order, List<OrderItem> items)
     {
         string Amount(decimal value) => $"{order.CurrencyCode} {value.ToString("0.000", CultureInfo.InvariantCulture)}";
         var message = new StringBuilder($"E-store test invoice #{order.Id}\n");
         foreach (var item in items)
         {
-            if (message.Length + item.ProductName.Length > 3400)
+            var line = $"{item.Quantity} × {item.ProductName} — {Amount(item.UnitPrice * item.Quantity)}";
+            if (message.Length + line.Length > 1400)
             {
                 message.AppendLine("More items are listed on your store invoice.");
                 break;
             }
-            message.AppendLine($"{item.Quantity} × {item.ProductName} — {Amount(item.UnitPrice * item.Quantity)}");
+            message.AppendLine(line);
         }
         message.AppendLine($"Subtotal: {Amount(order.Subtotal)}");
         message.AppendLine($"Delivery: {Amount(order.ShippingFee)}");
