@@ -139,8 +139,11 @@
 }
 .gift-title { font: 500 clamp(2.35rem, 5vw, 4.15rem)/1.05 Georgia, serif; letter-spacing: -.045em; margin: 0; }
 .gift-intro p { margin: .65rem 0 0; color: var(--muted); }
-.gift-workspace { display: grid; grid-template-columns: minmax(14rem, .75fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
-.gift-tool-picker { display: grid; gap: .55rem; }
+.gift-workspace { display: grid; gap: 1rem; align-items: start; }
+.gift-tool-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .55rem; }
+.gift-builder-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; }
+.gift-builder-summary > button { margin-top: .75rem; width: 100%; }
+.gift-builder-summary .gift-box-preview { margin-top: 0; }
 .gift-tool-picker button {
   display: grid;
   gap: .2rem;
@@ -161,7 +164,7 @@
 .gift-tool-picker button[aria-pressed=true] { box-shadow: inset 3px 0 var(--accent); }
 .gift-tool-panels .gift-card form button { justify-self: start; }
 @media (max-width: 46rem) {
-  .gift-workspace { grid-template-columns: minmax(0, 1fr); }
+  .gift-builder-layout { grid-template-columns: minmax(0, 1fr); }
 }
 .gift-card { padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--line); background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 1rem; }
 .gift-card h2 { margin: 0 0 1rem; }

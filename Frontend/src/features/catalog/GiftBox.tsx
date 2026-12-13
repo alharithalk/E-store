@@ -52,49 +52,55 @@ export default function GiftBox({ products, onAdd }: {
   return (
     <section className="gift-card" aria-labelledby="gift-box">
       <h2 id="gift-box">Build a gift box</h2>
-      <div className="gift-fields">
-        <label>Occasion<select value={occasion} onChange={event => setOccasion(Number(event.target.value))}>
-          {occasions.map((item, index) => <option key={item.name} value={index}>{item.name}</option>)}
-        </select></label>
-        <label>Budget (OMR)<input type="number" min="0.001" step="0.001" value={budget}
-          onChange={event => setBudget(event.target.value)} /></label>
-      </div>
-      <button type="button" disabled={!Number.isFinite(ceiling) || ceiling <= 0} onClick={suggest}>Suggest a box</button>
-      <fieldset className="gift-choices gift-box-choices">
-        <legend>Choose items for your box</legend>
-        {products.filter(product => product.inStock || ids.includes(product.id)).map(product =>
-          <label key={product.id}>
-            <input type="checkbox" checked={ids.includes(product.id)} disabled={!product.inStock && !ids.includes(product.id)}
-              onChange={event => {
-                setIds(event.target.checked ? [...ids, product.id] : ids.filter(id => id !== product.id))
-                setMessage('')
-              }} />
-            <GiftProductPhoto product={product} />
-            {product.name} <span className="gift-product-price">{formatProductPrice(product)}{!product.inStock && ' · Out of stock'}</span>
-          </label>
-        )}
-      </fieldset>
-      <label>Gift message (optional)<textarea value={note} maxLength={300}
-        onChange={event => setNote(event.target.value)} /></label>
-      <section className="gift-box-preview" aria-labelledby="gift-box-preview">
-        <h3 id="gift-box-preview">Your gift box</h3>
-        {selectedProducts.length ? <ul>
-          {selectedProducts.map(product => <li key={product.id}>
-            <GiftProductPhoto product={product} />
-            <span>{product.name}{!product.inStock && ' · Out of stock'}</span>
-            <span>{formatProductPrice(product)}</span>
-          </li>)}
-        </ul> : <p>Choose items or select Suggest a box to see your gift here.</p>}
-        <div className="gift-box-total" aria-live="polite">
-          <span>Total before delivery</span>
-          <strong>{giftMoney.format(total / 1000)}</strong>
+      <div className="gift-builder-layout">
+        <div>
+          <div className="gift-fields">
+            <label>Occasion<select value={occasion} onChange={event => setOccasion(Number(event.target.value))}>
+              {occasions.map((item, index) => <option key={item.name} value={index}>{item.name}</option>)}
+            </select></label>
+            <label>Budget (OMR)<input type="number" min="0.001" step="0.001" value={budget}
+              onChange={event => setBudget(event.target.value)} /></label>
+          </div>
+          <button type="button" disabled={!Number.isFinite(ceiling) || ceiling <= 0} onClick={suggest}>Suggest a box</button>
+          <fieldset className="gift-choices gift-box-choices">
+            <legend>Choose items for your box</legend>
+            {products.filter(product => product.inStock || ids.includes(product.id)).map(product =>
+              <label key={product.id}>
+                <input type="checkbox" checked={ids.includes(product.id)} disabled={!product.inStock && !ids.includes(product.id)}
+                  onChange={event => {
+                    setIds(event.target.checked ? [...ids, product.id] : ids.filter(id => id !== product.id))
+                    setMessage('')
+                  }} />
+                <GiftProductPhoto product={product} />
+                {product.name} <span className="gift-product-price">{formatProductPrice(product)}{!product.inStock && ' · Out of stock'}</span>
+              </label>
+            )}
+          </fieldset>
+          <label>Gift message (optional)<textarea value={note} maxLength={300}
+            onChange={event => setNote(event.target.value)} /></label>
         </div>
-      </section>
-      {unavailable && <p role="status">Some selected items are unavailable. Review your choices or suggest a new box.</p>}
-      {total > ceiling && <p role="status">This box is over budget.</p>}
-      <button type="button" disabled={!ids.length || unavailable || total > ceiling}
-        onClick={() => setMessage(onAdd(ids, note.trim()))}>Add box to cart</button>
-      {message && <p role="status">{message}</p>}
+        <div className="gift-builder-summary">
+          <section className="gift-box-preview" aria-labelledby="gift-box-preview">
+            <h3 id="gift-box-preview">Your gift box</h3>
+            {selectedProducts.length ? <ul>
+              {selectedProducts.map(product => <li key={product.id}>
+                <GiftProductPhoto product={product} />
+                <span>{product.name}{!product.inStock && ' · Out of stock'}</span>
+                <span>{formatProductPrice(product)}</span>
+              </li>)}
+            </ul> : <p>Choose items or select Suggest a box to see your gift here.</p>}
+            <div className="gift-box-total" aria-live="polite">
+              <span>Total before delivery</span>
+              <strong>{giftMoney.format(total / 1000)}</strong>
+            </div>
+          </section>
+          {unavailable && <p role="status">Some selected items are unavailable. Review your choices or suggest a new box.</p>}
+          {total > ceiling && <p role="status">This box is over budget.</p>}
+          <button type="button" disabled={!ids.length || unavailable || total > ceiling}
+            onClick={() => setMessage(onAdd(ids, note.trim()))}>Add box to cart</button>
+          {message && <p role="status">{message}</p>}
+        </div>
+      </div>
     </section>
   )
 }
