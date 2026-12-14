@@ -34,6 +34,10 @@ export default function Storefront() {
     try { return sessionStorage.getItem('store.gift-message') ?? '' }
     catch { return '' }
   })
+  const [isGift, setIsGift] = useState(() => {
+    try { return sessionStorage.getItem('store.is-gift') === 'true' || Boolean(sessionStorage.getItem('store.gift-message')) }
+    catch { return false }
+  })
   const giftsPage = /^\/gifts\/?$/.test(window.location.pathname)
   const [sharedGiftList, setSharedGiftList] = useState(() =>
     window.location.hash.startsWith('#list=') ? window.location.hash : '')
@@ -81,6 +85,14 @@ export default function Storefront() {
       // The gift message can still be submitted during this visit.
     }
   }, [giftMessage])
+  useEffect(() => {
+    try {
+      if (isGift) sessionStorage.setItem('store.is-gift', 'true')
+      else sessionStorage.removeItem('store.is-gift')
+    } catch {
+      // The gift selection still works during this visit.
+    }
+  }, [isGift])
 
   function addGiftBox(ids: number[], note: string) {
     if (checkoutPending) return 'Wait for checkout to finish before changing the cart.'
@@ -92,7 +104,8 @@ export default function Storefront() {
       }
     }
     setCart(current => ({ ...current, ...Object.fromEntries(ids.map(id => [id, (current[id] ?? 0) + 1])) }))
-    if (note) setGiftMessage(note)
+    setIsGift(true)
+    setGiftMessage(note)
     return 'Gift box added to your cart.'
   }
 
@@ -265,8 +278,9 @@ export default function Storefront() {
         </div>}
         {checkoutPage && catalog.status === 'ready' && (
           <Checkout cart={cart} products={catalog.products} onQuantity={changeQuantity}
+            isGift={isGift} onGiftChange={value => { setIsGift(value); if (!value) setGiftMessage('') }}
             giftMessage={giftMessage} onGiftMessage={setGiftMessage}
-            onPlaced={() => { setCart({}); setGiftMessage(''); setAttempt(value => value + 1) }}
+            onPlaced={() => { setCart({}); setIsGift(false); setGiftMessage(''); setAttempt(value => value + 1) }}
             onPending={setCheckoutPending} onRefresh={() => setAttempt(value => value + 1)} />
         )}
       </main>

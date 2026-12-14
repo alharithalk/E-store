@@ -39,7 +39,7 @@ export function saveCart(cart: Cart) {
 }
 
 export default function Checkout({ cart, products, onQuantity, onPlaced, onRefresh, onPending,
-  giftMessage, onGiftMessage }: {
+  isGift, onGiftChange, giftMessage, onGiftMessage }: {
   cart: Cart
   products: CartProduct[]
   onQuantity: (id: number, quantity: number) => void
@@ -47,6 +47,8 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
   onRefresh: () => void
   onPending: (pending: boolean) => void
   giftMessage: string
+  isGift: boolean
+  onGiftChange: (isGift: boolean) => void
   onGiftMessage: (message: string) => void
 }) {
   const [receipt, setReceipt] = useState<Receipt>()
@@ -109,7 +111,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...details, requestId, governorate, wilaya, paymentMethod,
+          ...details, requestId, governorate, wilaya, paymentMethod, isGift,
           shipmentCompanyId: company.id, expectedShippingFee: company.price,
           items: lines.map(line => ({ productId: line.id, quantity: line.quantity, unitPrice: line.product?.price })),
         }),
@@ -195,11 +197,27 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
             </dl>
           </div>
           <form className="storefront-form" onSubmit={placeOrder}>
-            <h3>Delivery details</h3>
+            <fieldset className="checkout-payment-options" disabled={pending}>
+              <legend>Who is this order for?</legend>
+              <label className="checkout-payment-option">
+                <input type="radio" name="orderFor" value="self" checked={!isGift} onChange={() => onGiftChange(false)} /> Myself
+              </label>
+              <label className="checkout-payment-option">
+                <input type="radio" name="orderFor" value="gift" checked={isGift} onChange={() => onGiftChange(true)} /> It’s a gift
+              </label>
+            </fieldset>
+            <h3 className="checkout-section-heading">{isGift ? 'Sender details' : 'Delivery details'}</h3>
             <fieldset disabled={pending}>
-              <label>Full name<input name="name" autoComplete="name" maxLength={150} required /></label>
-              <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-              <label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength={32} required /></label>
+              <label>{isGift ? 'Sender full name' : 'Full name'}<input name="name" autoComplete="section-buyer name" maxLength={150} required /></label>
+              <label>{isGift ? 'Sender email' : 'Email'}<input name="email" type="email" autoComplete="section-buyer email" maxLength={254} required /></label>
+              <label>{isGift ? 'Sender phone' : 'Phone'}<input name="phone" type="tel" autoComplete="section-buyer tel" maxLength={32} required /></label>
+            </fieldset>
+            {isGift && <h3 className="checkout-section-heading">Recipient delivery details</h3>}
+            <fieldset disabled={pending}>
+              {isGift && <>
+                <label>Recipient full name<input name="recipientName" autoComplete="section-recipient shipping name" maxLength={150} required /></label>
+                <label>Recipient phone<input name="recipientPhone" type="tel" autoComplete="section-recipient shipping tel" maxLength={32} required /></label>
+              </>}
               <div className="storefront-address-selects">
                 <label>Governorate
                   <select value={governorate} required onChange={event => {
@@ -218,7 +236,7 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
                 </label>
               </div>
               <label>Delivery address and directions
-                <textarea name="address" autoComplete="street-address" maxLength={500} required
+                <textarea name="address" autoComplete="section-recipient shipping street-address" maxLength={500} required
                   placeholder="Street, building number, and any delivery instructions" />
               </label>
             </fieldset>
@@ -232,10 +250,10 @@ export default function Checkout({ cart, products, onQuantity, onPlaced, onRefre
                   ))}
                 </select>
               </label>
-              <label>Gift message for this order (optional)
+              {isGift && <label>Gift note (optional)
                 <textarea name="giftMessage" value={giftMessage} maxLength={300}
                   onChange={event => onGiftMessage(event.target.value)} />
-              </label>
+              </label>}
             </fieldset>
             {deliveryError && <div role="alert">
               <p>Delivery options couldn’t load.</p>
