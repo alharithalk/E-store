@@ -66,6 +66,10 @@
 }
 .product-buy .add-to-cart-button { flex: 0 0 auto; align-self: flex-end; }
 .add-to-cart-icon { position: relative; display: grid; place-items: center; flex: 0 0 1.125rem; height: 1.125rem; }
+.add-to-cart-count {
+  min-width: 1.25rem; padding-inline: .25rem; text-align: center; border-radius: 1rem;
+  background: rgb(255 255 255 / 22%); font-size: .8rem; font-variant-numeric: tabular-nums;
+}
 .add-to-cart-bag { position: relative; width: .82rem; height: .72rem; margin-top: .18rem; border: 1.5px solid currentColor; border-radius: .15rem; }
 .add-to-cart-bag::before {
   content: ''; position: absolute; left: 50%; top: -.36rem; translate: -50%;
@@ -81,6 +85,7 @@
 .add-to-cart-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) {
   .storefront-card .add-to-cart-button:not(:disabled):not([data-added=true]) { gap: 0; }
+  .storefront-card .add-to-cart-button:not(:disabled):not([data-added=true]) .add-to-cart-count { margin-left: .35rem; }
   .storefront-card .add-to-cart-button:not(:disabled):not([data-added=true]) .add-to-cart-text { max-width: 0; opacity: 0; overflow: hidden; }
   .storefront-card .add-to-cart-button .add-to-cart-text { transition: max-width .23s cubic-bezier(.22, 1, .36, 1), opacity .16s; }
   .storefront-card .add-to-cart-button:is(:hover, :focus-visible):not(:disabled):not([data-added=true]) .add-to-cart-text {
