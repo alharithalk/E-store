@@ -27,7 +27,8 @@ internal static class AdminOrders
         var order = await db.Orders.AsNoTracking().Where(row => row.Id == id)
             .Select(row => new
             {
-                row.CustomerPhone, row.CustomerEmail, row.GiftMessage, row.Subtotal, row.ShippingFee, row.Total, row.CurrencyCode,
+                row.CustomerPhone, row.CustomerEmail, row.RecipientName, row.RecipientPhone, row.GiftMessage,
+                row.Subtotal, row.ShippingFee, row.Total, row.CurrencyCode,
                 Items = db.OrderItems.Where(item => item.OrderId == row.Id).OrderBy(item => item.Id)
                     .Select(item => new { item.Id, item.ProductName, item.ProductSku, item.Quantity, item.UnitPrice }).ToList()
             }).SingleOrDefaultAsync(ct);

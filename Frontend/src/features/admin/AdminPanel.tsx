@@ -18,6 +18,7 @@ type Order = {
 }
 type OrderDetails = {
   giftMessage: string | null
+  recipientName: string | null; recipientPhone: string | null
   customerPhone: string; customerEmail: string; subtotal: number; shippingFee: number; total: number; currencyCode: string
   items: { id: number; productName: string; productSku: string; quantity: number; unitPrice: number }[]
 }
@@ -409,7 +410,11 @@ function PackingDetails({ order: shipment }: { order: Order }) {
         </table>
       </div> : <p>No packing items were recorded for this order.</p>}
       <dl className="admin-packing-summary">
-        <div><dt>Customer phone</dt><dd>{order.customerPhone}</dd></div>
+        <div><dt>{order.recipientName ? 'Sender phone' : 'Customer phone'}</dt><dd>{order.customerPhone}</dd></div>
+        {order.recipientName && <>
+          <div><dt>Gift recipient</dt><dd>{order.recipientName}</dd></div>
+          <div><dt>Recipient phone</dt><dd>{order.recipientPhone}</dd></div>
+        </>}
         <div><dt>Customer email</dt><dd>{order.customerEmail}</dd></div>
         <div><dt>Subtotal</dt><dd>{money(order.subtotal, order.currencyCode)}</dd></div>
         <div><dt>Delivery fee</dt><dd>{money(order.shippingFee, order.currencyCode)}</dd></div>
@@ -431,8 +436,11 @@ function Invoice({ order, details }: { order: Order; details: OrderDetails }) {
     <p>{paymentLabel(order)}</p>
     <h2>Bill to</h2>
     <p>{order.customerName}<br />
-      {[order.shippingAddress, order.wilaya, order.governorate].filter(Boolean).join(', ')}<br />
       {details.customerEmail}<br />{details.customerPhone}
+    </p>
+    <h2>Ship to</h2>
+    <p>{details.recipientName ?? order.customerName}<br />
+      {[order.shippingAddress, order.wilaya, order.governorate].filter(Boolean).join(', ')}
     </p>
     <table>
       <thead><tr><th scope="col">Item</th><th scope="col">SKU</th><th scope="col">Quantity</th>
