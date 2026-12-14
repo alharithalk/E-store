@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Checkout, { loadCart, saveCart, stockLimit } from './Checkout'
+import AddToCartButton from './AddToCartButton'
 import ProductDetails, { formatProductPrice } from './ProductDetails'
 import type { Product } from './ProductDetails'
 import GiftBox from './GiftBox'
@@ -298,9 +299,8 @@ function ProductCard({ product, quantity, onAdd, disabled }: { product: Product;
             {product.inStock ? product.stockQuantity + ' in stock' : 'Out of stock'}
           </span>
         </div>
-        <button type="button" disabled={disabled || !product.inStock || quantity >= stockLimit(product.stockQuantity)} onClick={onAdd}>
-          {quantity ? 'Add another' : 'Add to cart'}
-        </button>
+        <AddToCartButton quantity={quantity} onClick={onAdd}
+          disabled={disabled || !product.inStock || quantity >= stockLimit(product.stockQuantity)} />
       </div>
     </li>
   )

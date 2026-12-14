@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { stockLimit } from './Checkout'
+import AddToCartButton from './AddToCartButton'
 
 export type Product = {
   id: number
@@ -127,7 +128,7 @@ function ProductView({ product, cartQuantity, disabled, onAdd }: {
             <input type="number" min={1} max={Math.max(1, remaining)} step={1} inputMode="numeric"
               value={quantity} onChange={event => setQuantity(event.target.value)} disabled={disabled || remaining === 0} required />
           </label>
-          <button type="submit" disabled={disabled || !canAdd}>Add to cart</button>
+          <AddToCartButton type="submit" quantity={cartQuantity} disabled={disabled || !canAdd} />
         </form>
         {cartQuantity > 0 && <p className="product-cart-feedback" role="status">
           {cartQuantity} in your cart. <a href="/checkout">View cart</a>
