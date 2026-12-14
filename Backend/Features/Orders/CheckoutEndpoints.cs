@@ -19,7 +19,14 @@ internal static class CheckoutEndpoints
         var email = request.Email?.Trim();
         var phone = request.Phone?.Trim();
         var address = request.Address?.Trim();
-        var giftMessage = request.GiftMessage?.Trim();
+        var recipientName = request.IsGift == true ? request.RecipientName?.Trim() : null;
+        var recipientPhone = request.IsGift == true ? request.RecipientPhone?.Trim() : null;
+        var giftMessage = request.IsGift == false ? null : request.GiftMessage?.Trim();
+        if (request.IsGift == true && (recipientName is not { Length: > 0 and <= 150 } ||
+            recipientPhone is not { Length: > 0 and <= 32 } || !recipientPhone.Any(char.IsDigit)))
+        {
+            return Results.Problem("Enter the gift recipient’s name and phone number.", statusCode: 400);
+        }
         if (giftMessage?.Length == 0) giftMessage = null;
         var online = request.PaymentMethod == "online";
         var lines = request.Items;
@@ -66,6 +73,8 @@ internal static class CheckoutEndpoints
                 CustomerEmail = email,
                 CustomerPhone = phone,
                 ShippingAddress = address,
+                RecipientName = recipientName,
+                RecipientPhone = recipientPhone,
                 GiftMessage = giftMessage,
                 OnlinePayment = online,
                 Status = online ? "AwaitingPayment" : "Placed",
@@ -138,6 +147,8 @@ internal static class CheckoutEndpoints
         if (order.CustomerName != request.Name?.Trim() ||
             !string.Equals(order.CustomerEmail, request.Email?.Trim(), StringComparison.OrdinalIgnoreCase) ||
             order.CustomerPhone != request.Phone?.Trim() || order.ShippingAddress != request.Address?.Trim() ||
+            order.RecipientName != (request.IsGift == true ? request.RecipientName?.Trim() : null) ||
+            order.RecipientPhone != (request.IsGift == true ? request.RecipientPhone?.Trim() : null) ||
             (order.Governorate is not null && (order.Governorate != request.Governorate || order.Wilaya != request.Wilaya)))
         {
             return ChangedRetry();
@@ -195,6 +206,6 @@ internal static class CheckoutEndpoints
 
     private sealed record Checkout(Guid RequestId, string? Name, string? Email, string? Phone, string? Address, Item[]? Items,
         string? Governorate, string? Wilaya, int ShipmentCompanyId, decimal? ExpectedShippingFee,
-        string? PaymentMethod, string? GiftMessage);
+        string? PaymentMethod, string? GiftMessage, bool? IsGift, string? RecipientName, string? RecipientPhone);
     private sealed record Item(int ProductId, int Quantity, decimal UnitPrice);
 }

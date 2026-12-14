@@ -10,6 +10,8 @@ public sealed class Order
     public required string CustomerEmail { get; set; }
     public required string CustomerPhone { get; set; }
     public required string ShippingAddress { get; set; }
+    public string? RecipientName { get; set; }
+    public string? RecipientPhone { get; set; }
     public string? GiftMessage { get; set; }
     public string Status { get; set; } = "Placed";
     public bool OnlinePayment { get; set; }

@@ -46,6 +46,8 @@ public sealed class StoreDbContext(DbContextOptions<StoreDbContext> options) : D
 
         var order = modelBuilder.Entity<Order>();
         order.Property(o => o.GiftMessage).HasMaxLength(300);
+        order.Property(o => o.RecipientName).HasMaxLength(150);
+        order.Property(o => o.RecipientPhone).HasMaxLength(32);
         order.Property(o => o.PaymentSessionId).HasMaxLength(120).IsUnicode(false);
         order.HasIndex(o => new { o.Status, o.PaymentCheckedAtUtc });
         order.Property(o => o.Governorate).HasMaxLength(80);

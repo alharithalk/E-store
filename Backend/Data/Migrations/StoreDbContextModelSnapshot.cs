@@ -197,6 +197,14 @@ namespace Store.Api.Data.Migrations
                     b.Property<int?>("ShipmentCompanyId")
                         .HasColumnType("int");
 
+                    b.Property<string>("RecipientName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RecipientPhone")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("ShippingAddress")
                         .IsRequired()
                         .HasMaxLength(500)
